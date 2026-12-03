@@ -26,10 +26,6 @@ No direct cross-module class dependencies.
 
 No direct cross-module class dependencies.
 
-== Tankgame
-
-No direct cross-module class dependencies.
-
 == Trivia Quiz
 
 No direct cross-module class dependencies.
@@ -57,6 +53,21 @@ No direct cross-module class dependencies.
 |`ServerExceptionReportedEvent`
 |`biz.thonbecker.personal.shared.api`
 |`DEFAULT`
+
+|===
+
+== Tankgame
+
+[%autowidth.stretch, cols="1,2,1,1,2,1"]
+|===
+|Source class |Source package |Target module |Target class |Target package |Dependency types
+
+|`TankGameRawWebSocketConfig`
+|`biz.thonbecker.personal.tankgame.web`
+|Shared Infrastructure
+|`CorsOriginProperties`
+|`biz.thonbecker.personal.shared.api`
+|`DEFAULT, USES_COMPONENT`
 
 |===
 
@@ -284,6 +295,48 @@ No direct cross-module class dependencies.
 |`biz.thonbecker.personal.booking.api`
 |`DEFAULT`
 
+|`GoogleBookingListener`
+|`biz.thonbecker.personal.calendar.platform`
+|Booking
+|`BookingCancelledEvent`
+|`biz.thonbecker.personal.booking.api`
+|`DEFAULT, EVENT_LISTENER`
+
+|`GoogleBookingListener`
+|`biz.thonbecker.personal.calendar.platform`
+|Booking
+|`BookingCreatedEvent`
+|`biz.thonbecker.personal.booking.api`
+|`DEFAULT, EVENT_LISTENER`
+
+|`GoogleBookingScheduler`
+|`biz.thonbecker.personal.calendar.platform`
+|Booking
+|`BookingCalendarAccess`
+|`biz.thonbecker.personal.booking.api`
+|`DEFAULT, USES_COMPONENT`
+
+|`GoogleBookingSynchronizer`
+|`biz.thonbecker.personal.calendar.platform`
+|Booking
+|`BookingCalendarAccess`
+|`biz.thonbecker.personal.booking.api`
+|`DEFAULT, USES_COMPONENT`
+
+|`GoogleBookingSynchronizer`
+|`biz.thonbecker.personal.calendar.platform`
+|Booking
+|`BookingCancellationRequestedEvent`
+|`biz.thonbecker.personal.booking.api`
+|`DEFAULT`
+
+|`GoogleCalendarClient`
+|`biz.thonbecker.personal.calendar.platform`
+|Booking
+|`BookingCreatedEvent`
+|`biz.thonbecker.personal.booking.api`
+|`DEFAULT`
+
 |`IcsGenerator`
 |`biz.thonbecker.personal.calendar.platform`
 |Booking
@@ -292,6 +345,20 @@ No direct cross-module class dependencies.
 |`DEFAULT`
 
 |`CalendarEventListener`
+|`biz.thonbecker.personal.calendar.platform`
+|Shared Infrastructure
+|`ServerExceptionReportedEvent`
+|`biz.thonbecker.personal.shared.api`
+|`DEFAULT`
+
+|`GoogleBookingListener`
+|`biz.thonbecker.personal.calendar.platform`
+|Shared Infrastructure
+|`ServerExceptionReportedEvent`
+|`biz.thonbecker.personal.shared.api`
+|`DEFAULT`
+
+|`GoogleBookingScheduler`
 |`biz.thonbecker.personal.calendar.platform`
 |Shared Infrastructure
 |`ServerExceptionReportedEvent`

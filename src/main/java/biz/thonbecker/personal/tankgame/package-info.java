@@ -5,5 +5,5 @@
  */
 @org.springframework.modulith.ApplicationModule(
         displayName = "Tankgame",
-        allowedDependencies = {"shared"})
+        allowedDependencies = {"shared", "shared :: api"})
 package biz.thonbecker.personal.tankgame;

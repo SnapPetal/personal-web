@@ -48,6 +48,15 @@ calendar:
     organizer-email: test@test.com
 
 personal:
+  auth:
+    base-url: http://localhost:8080
+  cors:
+    allowed-origins:
+      - http://localhost:8080
+      - https://thonbecker.biz
+      - https://www.thonbecker.biz
+      - https://booking.thonbecker.biz
+      - https://app.thonbecker.biz
   admin:
     access:
       issuer: https://test.cloudflareaccess.com

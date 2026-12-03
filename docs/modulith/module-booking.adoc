@@ -2,6 +2,10 @@
 |===
 |Base package
 |`biz.thonbecker.personal.booking`
+|Spring components
+|_Services_
+
+* `b.t.p.b.api.BookingCalendarAccess` (via `b.t.p.b.platform.BookingCalendarAccessService`)
 |Events listened to
 |* `b.t.p.b.api.BookingCancellationRequestedEvent` 
 * `org.springframework.boot.context.event.ApplicationReadyEvent` 

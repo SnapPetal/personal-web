@@ -25,10 +25,6 @@ include::module-shared.adoc[]
 plantuml::module-skatetricks.puml[,,format=svg]
 include::module-skatetricks.adoc[]
 
-== Tankgame
-plantuml::module-tankgame.puml[,,format=svg]
-include::module-tankgame.adoc[]
-
 == Trivia Quiz
 plantuml::module-trivia.puml[,,format=svg]
 include::module-trivia.adoc[]
@@ -40,6 +36,10 @@ include::module-user.adoc[]
 == Booking
 plantuml::module-booking.puml[,,format=svg]
 include::module-booking.adoc[]
+
+== Tankgame
+plantuml::module-tankgame.puml[,,format=svg]
+include::module-tankgame.adoc[]
 
 == Analytics
 plantuml::module-analytics.puml[,,format=svg]

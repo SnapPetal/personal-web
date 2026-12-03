@@ -6,11 +6,15 @@ import biz.thonbecker.personal.landscape.api.LightRequirement;
 import biz.thonbecker.personal.landscape.api.SeasonalAnalysis;
 import biz.thonbecker.personal.landscape.api.WaterRequirement;
 import biz.thonbecker.personal.landscape.platform.LandscapeService;
+import biz.thonbecker.personal.landscape.platform.service.PlantImageProxyService;
 import biz.thonbecker.personal.landscape.platform.web.model.AddPlantRequest;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -33,7 +37,10 @@ import org.springframework.web.server.ResponseStatusException;
 @Slf4j
 public class LandscapeController {
 
+    private static final long MAX_PLAN_IMAGE_BYTES = 10L * 1024 * 1024;
+
     private final LandscapeService landscapeService;
+    private final PlantImageProxyService plantImageProxyService;
 
     /**
      * Main landscape planner page.
@@ -47,7 +54,7 @@ public class LandscapeController {
     public String landscapePlanner(
             final Model model, final HttpServletRequest request, final HttpServletResponse response) {
         final var ownerId = findOwnerId(request).orElse(null);
-        if (ownerId == null) {
+        if (Objects.isNull(ownerId)) {
             return "redirect:/auth/login";
         }
         final var userPlans = landscapeService.getUserPlans(ownerId);
@@ -83,10 +90,18 @@ public class LandscapeController {
             log.warn("Empty image uploaded for plan creation");
             return ResponseEntity.badRequest().build();
         }
+        if (image.getSize() > MAX_PLAN_IMAGE_BYTES) {
+            log.warn("Oversized image ({} bytes) rejected for plan creation", image.getSize());
+            return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).build();
+        }
 
         try {
             // CRITICAL: Copy bytes immediately before MultipartFile cleanup
             final var imageBytes = image.getBytes();
+            if (!isSupportedImageBytes(imageBytes)) {
+                log.warn("Unsupported image payload rejected for plan creation");
+                return ResponseEntity.badRequest().build();
+            }
             final var userId = requireOwnerId(request);
 
             log.info("Creating landscape plan for user: {}, zone: {}", userId, hardinessZone);
@@ -287,52 +302,56 @@ public class LandscapeController {
             @RequestParam(value = "name", required = false) final String name) {
         try {
             // Prefer searching by common name if available (Perenual doesn't understand USDA symbols)
-            final var searchTerm = (name != null && !name.isBlank()) ? name : symbol;
+            final var searchTerm = (Objects.nonNull(name) && !name.isBlank()) ? name : symbol;
             final var imageUrl = landscapeService.getPlantImageUrl(searchTerm);
-            if (imageUrl != null) {
-                return ResponseEntity.ok(java.util.Map.of(
-                        "imageUrl",
-                        "/landscape/plants/image/proxy?url=" + java.net.URLEncoder.encode(imageUrl, "UTF-8")));
+            if (Objects.nonNull(imageUrl)) {
+                final var proxyPath = new StringBuilder("/landscape/plants/image/proxy?symbol=")
+                        .append(URLEncoder.encode(symbol, StandardCharsets.UTF_8));
+                if (Objects.nonNull(name) && !name.isBlank()) {
+                    proxyPath.append("&name=").append(URLEncoder.encode(name, StandardCharsets.UTF_8));
+                }
+                return ResponseEntity.ok(java.util.Map.of("imageUrl", proxyPath.toString()));
             }
             return ResponseEntity.notFound().build();
         } catch (final Exception e) {
-            log.error("Failed to fetch plant image for '{}': {}", name != null ? name : symbol, e.getMessage());
+            log.error(
+                    "Failed to fetch plant image for '{}': {}", Objects.nonNull(name) ? name : symbol, e.getMessage());
             return ResponseEntity.internalServerError().build();
         }
     }
 
     /**
-     * Proxies a plant image to avoid CORS issues when loading images onto Fabric.js canvas.
+     * Proxies a plant image looked up server-side to avoid CORS issues when loading images onto
+     * Fabric.js canvas without accepting arbitrary URLs from the client.
      *
-     * @param url The external image URL to proxy
-     * @return Proxied image bytes with appropriate content type
+     * @param symbol Plant symbol identifier
+     * @param name Optional common name
+     * @return Proxied image bytes with validated raster image content type
      */
     @GetMapping("/plants/image/proxy")
-    public ResponseEntity<byte[]> proxyPlantImage(@RequestParam("url") final String url) {
+    public ResponseEntity<byte[]> proxyPlantImage(
+            @RequestParam("symbol") final String symbol,
+            @RequestParam(value = "name", required = false) final String name) {
         try {
-            final var uri = java.net.URI.create(url);
-            final var request = java.net.http.HttpRequest.newBuilder()
-                    .uri(uri)
-                    .timeout(java.time.Duration.ofSeconds(10))
-                    .GET()
-                    .build();
-
-            final var response = java.net.http.HttpClient.newHttpClient()
-                    .send(request, java.net.http.HttpResponse.BodyHandlers.ofByteArray());
-
-            if (response.statusCode() != 200) {
+            final var searchTerm = (Objects.nonNull(name) && !name.isBlank()) ? name : symbol;
+            final var imageUrl = landscapeService.getPlantImageUrl(searchTerm);
+            if (Objects.isNull(imageUrl)) {
                 return ResponseEntity.notFound().build();
             }
 
-            final var contentType =
-                    response.headers().firstValue("Content-Type").orElse("image/jpeg");
-
-            return ResponseEntity.ok()
-                    .header("Content-Type", contentType)
-                    .header("Cache-Control", "public, max-age=86400")
-                    .body(response.body());
+            return plantImageProxyService
+                    .fetchImage(imageUrl)
+                    .map(image -> ResponseEntity.ok()
+                            .header("Content-Type", image.contentType())
+                            .header("X-Content-Type-Options", "nosniff")
+                            .header("Cache-Control", "public, max-age=86400")
+                            .body(image.body()))
+                    .orElseGet(() -> ResponseEntity.notFound().build());
+        } catch (final IllegalArgumentException e) {
+            log.warn("Rejected plant image proxy request for '{}': {}", symbol, e.getMessage());
+            return ResponseEntity.badRequest().build();
         } catch (final Exception e) {
-            log.error("Failed to proxy plant image for '{}': {}", url, e.getMessage());
+            log.error("Failed to proxy plant image for '{}': {}", symbol, e.getMessage());
             return ResponseEntity.internalServerError().build();
         }
     }
@@ -385,9 +404,39 @@ public class LandscapeController {
 
     private java.util.Optional<String> findOwnerId(final HttpServletRequest request) {
         final var authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !authentication.isAuthenticated()) {
+        if (Objects.isNull(authentication) || !authentication.isAuthenticated()) {
             return java.util.Optional.empty();
         }
         return java.util.Optional.of(authentication.getName());
+    }
+
+    static boolean isSupportedImageBytes(final byte[] bytes) {
+        if (Objects.isNull(bytes) || bytes.length < 12) {
+            return false;
+        }
+        // JPEG: FF D8 FF
+        if ((bytes[0] & 0xFF) == 0xFF && (bytes[1] & 0xFF) == 0xD8 && (bytes[2] & 0xFF) == 0xFF) {
+            return true;
+        }
+        // PNG: 89 50 4E 47 0D 0A 1A 0A
+        if ((bytes[0] & 0xFF) == 0x89
+                && bytes[1] == 0x50
+                && bytes[2] == 0x4E
+                && bytes[3] == 0x47
+                && bytes[4] == 0x0D
+                && bytes[5] == 0x0A
+                && bytes[6] == 0x1A
+                && bytes[7] == 0x0A) {
+            return true;
+        }
+        // WebP: RIFF....WEBP
+        return bytes[0] == 'R'
+                && bytes[1] == 'I'
+                && bytes[2] == 'F'
+                && bytes[3] == 'F'
+                && bytes[8] == 'W'
+                && bytes[9] == 'E'
+                && bytes[10] == 'B'
+                && bytes[11] == 'P';
     }
 }

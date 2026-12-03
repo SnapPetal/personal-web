@@ -9,6 +9,7 @@ flowchart LR
   end
   subgraph Booking["Booking"]
     biz_thonbecker_personal_booking_api_BookingAvailabilityViewedEvent["BookingAvailabilityViewedEvent<br/>booking.api"]
+    biz_thonbecker_personal_booking_api_BookingCalendarAccess["BookingCalendarAccess<br/>booking.api"]
     biz_thonbecker_personal_booking_api_BookingCancellationRequestedEvent["BookingCancellationRequestedEvent<br/>booking.api"]
     biz_thonbecker_personal_booking_api_BookingCancelledEvent["BookingCancelledEvent<br/>booking.api"]
     biz_thonbecker_personal_booking_platform_web_BookingController["BookingController<br/>booking.platform.web"]
@@ -21,6 +22,10 @@ flowchart LR
     biz_thonbecker_personal_calendar_platform_CalDavService["CalDavService<br/>calendar.platform"]
     biz_thonbecker_personal_calendar_platform_CalendarEventListener["CalendarEventListener<br/>calendar.platform"]
     biz_thonbecker_personal_calendar_platform_CalendarSyncScheduler["CalendarSyncScheduler<br/>calendar.platform"]
+    biz_thonbecker_personal_calendar_platform_GoogleBookingListener["GoogleBookingListener<br/>calendar.platform"]
+    biz_thonbecker_personal_calendar_platform_GoogleBookingScheduler["GoogleBookingScheduler<br/>calendar.platform"]
+    biz_thonbecker_personal_calendar_platform_GoogleBookingSynchronizer["GoogleBookingSynchronizer<br/>calendar.platform"]
+    biz_thonbecker_personal_calendar_platform_GoogleCalendarClient["GoogleCalendarClient<br/>calendar.platform"]
     biz_thonbecker_personal_calendar_platform_IcsGenerator["IcsGenerator<br/>calendar.platform"]
   end
   subgraph Foosball["Foosball"]
@@ -40,6 +45,7 @@ flowchart LR
     biz_thonbecker_personal_notification_api_NotificationEventListener["NotificationEventListener<br/>notification.api"]
   end
   subgraph Shared_Infrastructure["Shared Infrastructure"]
+    biz_thonbecker_personal_shared_api_CorsOriginProperties["CorsOriginProperties<br/>shared.api"]
     biz_thonbecker_personal_shared_api_Frame["Frame<br/>shared.api"]
     biz_thonbecker_personal_shared_api_ServerExceptionReportedEvent["ServerExceptionReportedEvent<br/>shared.api"]
   end
@@ -47,6 +53,9 @@ flowchart LR
     biz_thonbecker_personal_skatetricks_api_SkatetricksAnalysisCompletedEvent["SkatetricksAnalysisCompletedEvent<br/>skatetricks.api"]
     biz_thonbecker_personal_skatetricks_api_SkatetricksAnalysisStartedEvent["SkatetricksAnalysisStartedEvent<br/>skatetricks.api"]
     biz_thonbecker_personal_skatetricks_api_SkatetricksAttemptVerifiedEvent["SkatetricksAttemptVerifiedEvent<br/>skatetricks.api"]
+  end
+  subgraph Tankgame["Tankgame"]
+    biz_thonbecker_personal_tankgame_web_TankGameRawWebSocketConfig["TankGameRawWebSocketConfig<br/>tankgame.web"]
   end
   subgraph Trivia_Quiz["Trivia Quiz"]
     biz_thonbecker_personal_trivia_api_PlayerJoinedQuizEvent["PlayerJoinedQuizEvent<br/>trivia.api"]
@@ -65,6 +74,7 @@ flowchart LR
   end
   biz_thonbecker_personal_booking_platform_web_BookingController -->|"DEFAULT"| biz_thonbecker_personal_shared_api_ServerExceptionReportedEvent
   biz_thonbecker_personal_booking_platform_web_BookingRequestExceptionHandler -->|"DEFAULT"| biz_thonbecker_personal_shared_api_ServerExceptionReportedEvent
+  biz_thonbecker_personal_tankgame_web_TankGameRawWebSocketConfig -->|"DEFAULT, USES_COMPONENT"| biz_thonbecker_personal_shared_api_CorsOriginProperties
   biz_thonbecker_personal_analytics_platform_service_PostHogEventListener -->|"DEFAULT, EVENT_LISTENER"| biz_thonbecker_personal_booking_api_BookingAvailabilityViewedEvent
   biz_thonbecker_personal_analytics_platform_service_PostHogEventListener -->|"DEFAULT, EVENT_LISTENER"| biz_thonbecker_personal_booking_api_BookingCancelledEvent
   biz_thonbecker_personal_analytics_platform_service_PostHogEventListener -->|"DEFAULT, EVENT_LISTENER"| biz_thonbecker_personal_booking_api_BookingCreatedEvent
@@ -95,8 +105,16 @@ flowchart LR
   biz_thonbecker_personal_calendar_platform_CalendarEventListener -->|"DEFAULT, EVENT_LISTENER"| biz_thonbecker_personal_booking_api_BookingCancelledEvent
   biz_thonbecker_personal_calendar_platform_CalendarEventListener -->|"DEFAULT, EVENT_LISTENER"| biz_thonbecker_personal_booking_api_BookingCreatedEvent
   biz_thonbecker_personal_calendar_platform_CalendarSyncScheduler -->|"DEFAULT"| biz_thonbecker_personal_booking_api_BookingCancellationRequestedEvent
+  biz_thonbecker_personal_calendar_platform_GoogleBookingListener -->|"DEFAULT, EVENT_LISTENER"| biz_thonbecker_personal_booking_api_BookingCancelledEvent
+  biz_thonbecker_personal_calendar_platform_GoogleBookingListener -->|"DEFAULT, EVENT_LISTENER"| biz_thonbecker_personal_booking_api_BookingCreatedEvent
+  biz_thonbecker_personal_calendar_platform_GoogleBookingScheduler -->|"DEFAULT, USES_COMPONENT"| biz_thonbecker_personal_booking_api_BookingCalendarAccess
+  biz_thonbecker_personal_calendar_platform_GoogleBookingSynchronizer -->|"DEFAULT, USES_COMPONENT"| biz_thonbecker_personal_booking_api_BookingCalendarAccess
+  biz_thonbecker_personal_calendar_platform_GoogleBookingSynchronizer -->|"DEFAULT"| biz_thonbecker_personal_booking_api_BookingCancellationRequestedEvent
+  biz_thonbecker_personal_calendar_platform_GoogleCalendarClient -->|"DEFAULT"| biz_thonbecker_personal_booking_api_BookingCreatedEvent
   biz_thonbecker_personal_calendar_platform_IcsGenerator -->|"DEFAULT"| biz_thonbecker_personal_booking_api_BookingCreatedEvent
   biz_thonbecker_personal_calendar_platform_CalendarEventListener -->|"DEFAULT"| biz_thonbecker_personal_shared_api_ServerExceptionReportedEvent
+  biz_thonbecker_personal_calendar_platform_GoogleBookingListener -->|"DEFAULT"| biz_thonbecker_personal_shared_api_ServerExceptionReportedEvent
+  biz_thonbecker_personal_calendar_platform_GoogleBookingScheduler -->|"DEFAULT"| biz_thonbecker_personal_shared_api_ServerExceptionReportedEvent
   biz_thonbecker_personal_notification_platform_CalendarService -->|"DEFAULT"| biz_thonbecker_personal_booking_api_BookingCreatedEvent
   biz_thonbecker_personal_notification_platform_EmailNotificationService -->|"DEFAULT"| biz_thonbecker_personal_booking_api_BookingCancelledEvent
   biz_thonbecker_personal_notification_platform_EmailNotificationService -->|"DEFAULT"| biz_thonbecker_personal_booking_api_BookingCreatedEvent

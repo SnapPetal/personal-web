@@ -1239,12 +1239,23 @@
   }
 
   function showNotification(message, type = "info") {
-    const alertClass = `alert-${type}`;
+    const allowedTypes = new Set([
+      "primary",
+      "secondary",
+      "success",
+      "danger",
+      "warning",
+      "info",
+      "light",
+      "dark",
+    ]);
+    const safeType = allowedTypes.has(type) ? type : "info";
+    const alertClass = `alert-${safeType}`;
     const alertEl = document.createElement("div");
     alertEl.className = `alert ${alertClass} alert-dismissible fade show position-fixed top-0 start-50 translate-middle-x mt-3`;
     alertEl.style.zIndex = "9999";
     alertEl.innerHTML = `
-            ${message}
+            ${escapeHtml(message)}
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         `;
     document.body.appendChild(alertEl);

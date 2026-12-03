@@ -2,10 +2,10 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,modulith
+        include: health,info
   info:
     git:
-      mode: full
+      mode: simple
 
 server:
   forward-headers-strategy: framework
@@ -15,11 +15,11 @@ spring:
     name: "personal"
   config:
     import: optional:file:.env[.properties]
-  # File Upload Configuration
+  # File Upload Configuration (skatetricks uploads go directly to S3 via presigned URLs)
   servlet:
     multipart:
-      max-file-size: ${SKATETRICKS_UPLOAD_MAX_FILE_SIZE:500MB}
-      max-request-size: ${SKATETRICKS_UPLOAD_MAX_REQUEST_SIZE:500MB}
+      max-file-size: ${PERSONAL_UPLOAD_MAX_FILE_SIZE:20MB}
+      max-request-size: ${PERSONAL_UPLOAD_MAX_REQUEST_SIZE:20MB}
 
   # Thymeleaf Configuration
   thymeleaf:
@@ -106,6 +106,14 @@ posthog:
   project-token: ${PERSONAL_POSTHOG_PROJECT_TOKEN:}
 
 personal:
+  auth:
+    base-url: ${PERSONAL_AUTH_BASE_URL:https://app.thonbecker.biz}
+  cors:
+    allowed-origins:
+      - https://thonbecker.biz
+      - https://www.thonbecker.biz
+      - https://booking.thonbecker.biz
+      - https://app.thonbecker.biz
   admin:
     access:
       issuer: ${PERSONAL_CF_ACCESS_ISSUER:}

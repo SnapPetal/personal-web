@@ -9,22 +9,17 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.CrudRepository;
 import org.springframework.data.repository.query.Param;
-import org.springframework.data.rest.core.annotation.RepositoryRestResource;
-import org.springframework.data.rest.core.annotation.RestResource;
 
-@RepositoryRestResource(exported = false)
 public interface GameRepository extends CrudRepository<Game, Long> {
 
     List<Game> findAllByTenantId(Long tenantId);
 
     Optional<Game> findByTenantIdAndId(Long tenantId, Long id);
 
-    @RestResource(path = "by-player", rel = "by-player")
     @Query(
             "SELECT g FROM Game g WHERE g.whiteTeamPlayer1 = :player OR g.whiteTeamPlayer2 = :player OR g.blackTeamPlayer1 = :player OR g.blackTeamPlayer2 = :player ORDER BY g.playedAt DESC")
     List<Game> findByPlayer(@Param("player") Player player);
 
-    @RestResource(path = "recent", rel = "recent")
     @Query("SELECT g FROM Game g " + "LEFT JOIN FETCH g.whiteTeamPlayer1 "
             + "LEFT JOIN FETCH g.whiteTeamPlayer2 "
             + "LEFT JOIN FETCH g.blackTeamPlayer1 "
@@ -32,7 +27,6 @@ public interface GameRepository extends CrudRepository<Game, Long> {
             + "WHERE g.tenantId = :tenantId ORDER BY g.playedAt DESC LIMIT 10")
     List<GameWithPlayers> findRecentGames(@Param("tenantId") Long tenantId);
 
-    @RestResource(path = "last", rel = "last")
     @Query("SELECT g FROM Game g " + "LEFT JOIN FETCH g.whiteTeamPlayer1 "
             + "LEFT JOIN FETCH g.whiteTeamPlayer2 "
             + "LEFT JOIN FETCH g.blackTeamPlayer1 "
@@ -60,19 +54,15 @@ public interface GameRepository extends CrudRepository<Game, Long> {
     }
 
     @Override
-    @RestResource(exported = false)
     void deleteById(@Nonnull Long id);
 
     @Override
-    @RestResource(exported = false)
     void delete(@Nonnull Game entity);
 
     @Override
-    @RestResource(exported = false)
     void deleteAll(@Nonnull Iterable<? extends Game> entities);
 
     @Override
-    @RestResource(exported = false)
     void deleteAll();
 
     @Modifying

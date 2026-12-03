@@ -2,4 +2,8 @@
 |===
 |Base package
 |`biz.thonbecker.personal.shared`
+|Spring components
+|_Configuration properties_
+
+* `b.t.p.s.api.CorsOriginProperties`
 |===

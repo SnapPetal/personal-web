@@ -38,3 +38,21 @@ PERSONAL_AWS_REGION: ${PERSONAL_AWS_REGION:us-east-1}
 
 posthog:
   enabled: ${PERSONAL_POSTHOG_ENABLED:false}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,modulith
+
+personal:
+  auth:
+    base-url: ${PERSONAL_AUTH_BASE_URL:http://localhost:8080}
+  cors:
+    allowed-origins:
+      - http://localhost:8080
+      - http://127.0.0.1:8080
+      - https://thonbecker.biz
+      - https://www.thonbecker.biz
+      - https://booking.thonbecker.biz
+      - https://app.thonbecker.biz

@@ -18,9 +18,12 @@ top to bottom direction
 System_Boundary("PersonalApplication_boundary", "PersonalApplication", $tags="") {
   Container_Boundary("PersonalApplication.PersonalApplication_boundary", "PersonalApplication", $tags="") {
     Component(PersonalApplication.PersonalApplication.Tankgame, "Tankgame", $techn="Module", $descr="", $tags="", $link="")
+    Component(PersonalApplication.PersonalApplication.SharedInfrastructure, "Shared Infrastructure", $techn="Module", $descr="", $tags="", $link="")
   }
 
 }
+
+Rel(PersonalApplication.PersonalApplication.Tankgame, PersonalApplication.PersonalApplication.SharedInfrastructure, "uses", $techn="", $tags="", $link="")
 
 SHOW_LEGEND(true)
 hide stereotypes

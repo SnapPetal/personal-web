@@ -80,8 +80,11 @@ class SkateTricksController {
         return "skatetricks";
     }
 
+    @Value("${skatetricks.transcoding.output-prefix:skatetricks/output/}")
+    private String outputPrefix = "skatetricks/output/";
+
     @PostMapping("/skatetricks/upload-url")
-    public ResponseEntity<UploadUrlResponse> createUploadUrl(@RequestBody UploadUrlRequest request) {
+    public ResponseEntity<UploadUrlResponse> createUploadUrl(@RequestBody final UploadUrlRequest request) {
         if (request == null || isBlank(request.filename()) || request.size() == null || request.size() <= 0) {
             return ResponseEntity.badRequest().build();
         }
@@ -89,8 +92,13 @@ class SkateTricksController {
             return ResponseEntity.status(413).build();
         }
 
-        String videoId = UUID.randomUUID().toString();
-        var upload = uploadService.createPresignedUpload(request.filename(), request.contentType());
+        final var videoId = UUID.randomUUID().toString();
+        final SkateTricksUploadService.PresignedUpload upload;
+        try {
+            upload = uploadService.createPresignedUpload(request.filename(), request.size());
+        } catch (final IllegalArgumentException e) {
+            return ResponseEntity.badRequest().build();
+        }
         uploadReservations.put(videoId, new UploadReservation(upload.inputKey(), request.filename(), request.size()));
         scheduleUploadReservationCleanup(videoId);
 
@@ -309,26 +317,35 @@ class SkateTricksController {
         }
     }
 
-    private AnalysisSource resolveAnalysisSource(AnalyzeRequest request) {
+    private AnalysisSource resolveAnalysisSource(final AnalyzeRequest request) {
         if (!isBlank(request.videoId())) {
-            ConversionStatus conversionStatus = conversionStatuses.get(request.videoId());
+            final var conversionStatus = conversionStatuses.get(request.videoId());
             if (conversionStatus == null) {
                 return null;
             }
-            byte[] videoData = convertedVideos.get(request.videoId());
-            String outputKey = firstNonBlank(
+            final var videoData = convertedVideos.get(request.videoId());
+            final var outputKey = firstNonBlank(
                     request.outputKey(), conversionStatus.outputKey(), deriveOutputKey(request.videoUrl()));
-            if (videoData == null && isBlank(outputKey)) {
+            if (videoData == null && !isValidOutputKey(outputKey)) {
                 return null;
             }
-            return new AnalysisSource(videoData, outputKey);
+            return new AnalysisSource(videoData, isValidOutputKey(outputKey) ? outputKey : null);
         }
 
-        String outputKey = firstNonBlank(request.outputKey(), deriveOutputKey(request.videoUrl()));
-        if (isBlank(outputKey)) {
+        final var outputKey = firstNonBlank(request.outputKey(), deriveOutputKey(request.videoUrl()));
+        if (!isValidOutputKey(outputKey)) {
             return null;
         }
         return new AnalysisSource(null, outputKey);
+    }
+
+    private boolean isValidOutputKey(final String outputKey) {
+        if (isBlank(outputKey) || outputKey.contains("..") || outputKey.contains("\\")) {
+            return false;
+        }
+        final var normalizedPrefix = outputPrefix.endsWith("/") ? outputPrefix : outputPrefix + "/";
+        return outputKey.startsWith(normalizedPrefix)
+                && outputKey.toLowerCase(java.util.Locale.ROOT).endsWith(".mp4");
     }
 
     private static String firstNonBlank(String... values) {

@@ -2,7 +2,11 @@
 |===
 |Base package
 |`biz.thonbecker.personal.calendar`
+|Bean references
+|* `b.t.p.b.api.BookingCalendarAccess` (in Booking)
 |Events listened to
 |* `b.t.p.b.api.BookingCancelledEvent` (async) 
+* `b.t.p.b.api.BookingCreatedEvent` (async) 
+* `b.t.p.b.api.BookingCancelledEvent` (async) 
 * `b.t.p.b.api.BookingCreatedEvent` (async) 
 |===

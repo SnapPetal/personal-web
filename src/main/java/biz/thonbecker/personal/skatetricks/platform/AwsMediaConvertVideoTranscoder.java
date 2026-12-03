@@ -199,12 +199,17 @@ class AwsMediaConvertVideoTranscoder implements VideoTranscoder {
     }
 
     @Override
-    public byte[] loadTranscodedVideo(String outputKey) throws VideoTranscodingException {
+    public byte[] loadTranscodedVideo(final String outputKey) throws VideoTranscodingException {
         final var scope = observability.start("transcoder.load_transcoded_video");
         if (isBlank(outputKey)) {
             observability.incrementStage("transcoded_video_load", "failure", "reason", "missing_output_key");
             observability.failure(scope, null, "reason", "missing_output_key");
             throw new VideoTranscodingException("Missing transcoded video output key");
+        }
+        if (!isValidOutputKey(outputKey)) {
+            observability.incrementStage("transcoded_video_load", "failure", "reason", "invalid_output_key");
+            observability.failure(scope, null, "reason", "invalid_output_key");
+            throw new VideoTranscodingException("Invalid transcoded video output key");
         }
         try {
             final var bytes = downloadOutput(outputKey);
@@ -212,12 +217,21 @@ class AwsMediaConvertVideoTranscoder implements VideoTranscoder {
             observability.incrementStage("transcoded_video_load", "success");
             observability.success(scope, "source", "cdn");
             return bytes;
-        } catch (Exception e) {
+        } catch (final Exception e) {
             observability.incrementStage(
                     "transcoded_video_load", "failure", "error", e.getClass().getSimpleName());
             observability.failure(scope, e, "source", "cdn");
             throw new VideoTranscodingException("Failed to load transcoded video: " + e.getMessage(), e);
         }
+    }
+
+    boolean isValidOutputKey(final String outputKey) {
+        if (isBlank(outputKey) || outputKey.contains("..") || outputKey.contains("\\")) {
+            return false;
+        }
+        final var normalizedPrefix = normalizePrefix(outputPrefix);
+        return outputKey.startsWith(normalizedPrefix)
+                && outputKey.toLowerCase(java.util.Locale.ROOT).endsWith(".mp4");
     }
 
     private void uploadInput(byte[] videoData, String inputKey, String originalFilename) {

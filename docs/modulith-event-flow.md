@@ -49,6 +49,7 @@ flowchart LR
   end
   subgraph Calendar_Integration_listeners["Calendar Integration Listeners"]
     biz_thonbecker_personal_calendar_platform_CalendarEventListener["CalendarEventListener"]
+    biz_thonbecker_personal_calendar_platform_GoogleBookingListener["GoogleBookingListener"]
   end
   subgraph Notification_Services_listeners["Notification Services Listeners"]
     biz_thonbecker_personal_notification_api_EventLoggingListener["EventLoggingListener"]
@@ -81,6 +82,8 @@ flowchart LR
   biz_thonbecker_personal_user_api_UserRegisteredEvent --> biz_thonbecker_personal_analytics_platform_service_PostHogEventListener
   biz_thonbecker_personal_booking_api_BookingCancelledEvent --> biz_thonbecker_personal_calendar_platform_CalendarEventListener
   biz_thonbecker_personal_booking_api_BookingCreatedEvent --> biz_thonbecker_personal_calendar_platform_CalendarEventListener
+  biz_thonbecker_personal_booking_api_BookingCancelledEvent --> biz_thonbecker_personal_calendar_platform_GoogleBookingListener
+  biz_thonbecker_personal_booking_api_BookingCreatedEvent --> biz_thonbecker_personal_calendar_platform_GoogleBookingListener
   biz_thonbecker_personal_booking_api_BookingCancelledEvent --> biz_thonbecker_personal_notification_api_NotificationEventListener
   biz_thonbecker_personal_booking_api_BookingCreatedEvent --> biz_thonbecker_personal_notification_api_NotificationEventListener
   biz_thonbecker_personal_foosball_api_GameRecordedEvent --> biz_thonbecker_personal_notification_api_EventLoggingListener

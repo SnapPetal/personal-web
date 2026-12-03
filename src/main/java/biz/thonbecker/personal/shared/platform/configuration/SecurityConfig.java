@@ -1,5 +1,6 @@
 package biz.thonbecker.personal.shared.platform.configuration;
 
+import biz.thonbecker.personal.shared.api.CorsOriginProperties;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -8,6 +9,7 @@ import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Objects;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -34,20 +36,60 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 @Configuration
 public class SecurityConfig {
+
+    private final CorsOriginProperties corsOriginProperties;
+
+    public SecurityConfig(final CorsOriginProperties corsOriginProperties) {
+        this.corsOriginProperties = corsOriginProperties;
+    }
+
     @Bean
     public SecurityFilterChain securityFilterChain(
-            HttpSecurity http, final List<OncePerRequestFilter> authenticationFilters) throws Exception {
+            final HttpSecurity http, final List<OncePerRequestFilter> authenticationFilters) throws Exception {
         authenticationFilters.forEach(
                 filter -> http.addFilterBefore(filter, UsernamePasswordAuthenticationFilter.class));
         http.authorizeHttpRequests(auth -> auth.requestMatchers(
-                                "/landscape", "/landscape/**", "/trivia", "/trivia/**", "/budget", "/budget/**")
+                                "/landscape",
+                                "/landscape/**",
+                                "/trivia",
+                                "/trivia/**",
+                                "/budget",
+                                "/budget/**",
+                                "/skatetricks/attempts/*/verify")
                         .authenticated()
-                        // Public pages
+                        .requestMatchers("/booking/admin/**")
+                        .hasRole("ADMIN")
+                        .requestMatchers("/actuator/health", "/actuator/info")
+                        .permitAll()
+                        .requestMatchers("/actuator/**")
+                        .hasRole("ADMIN")
+                        // Public pages, APIs, WebSockets, auth endpoints, and static assets
                         .requestMatchers(
                                 "/",
+                                "/auth/login",
+                                "/auth/request",
+                                "/auth/confirm",
+                                "/auth/logout",
+                                "/auth/me",
+                                "/foosball",
                                 "/foosball/**",
-                                "/skate-tricks/**",
-                                "/tank-game/**",
+                                "/api/foosball/**",
+                                "/api/tournaments/**",
+                                "/api/bible/**",
+                                "/api/joke",
+                                "/api/experience/count",
+                                "/skatetricks",
+                                "/skatetricks/upload-url",
+                                "/skatetricks/convert",
+                                "/skatetricks/convert/*/status",
+                                "/skatetricks/analyze",
+                                "/skatetricks/analyze/*",
+                                "/skatetricks/analyze/*/status",
+                                "/skatetricks-websocket/**",
+                                "/quiz-websocket/**",
+                                "/tankgame",
+                                "/tankgame/**",
+                                "/tankgame-ws",
                                 "/booking",
                                 "/booking/started",
                                 "/booking/types/**",
@@ -60,13 +102,18 @@ public class SecurityConfig {
                                 "/fonts/**",
                                 "/images/**",
                                 "/webjars/**",
+                                "/favicon.ico",
+                                "/favicon.svg",
+                                "/favicon-*.png",
+                                "/apple-touch-icon.png",
+                                "/android-chrome-*.png",
+                                "/site.webmanifest",
+                                "/robots.txt",
+                                "/sitemap.xml",
                                 "/error")
                         .permitAll()
-                        .requestMatchers("/booking/admin/**")
-                        .hasRole("ADMIN")
-                        // Allow everything else (for now)
                         .anyRequest()
-                        .permitAll())
+                        .denyAll())
                 .oauth2ResourceServer(
                         oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
                 .exceptionHandling(exceptionHandling -> exceptionHandling.defaultAuthenticationEntryPointFor(
@@ -114,7 +161,7 @@ public class SecurityConfig {
         converter.setJwtGrantedAuthoritiesConverter(jwt -> {
             final var email = jwt.getClaimAsString("email");
             final var adminEmail = environmentAdminEmail();
-            return email != null && email.equalsIgnoreCase(adminEmail)
+            return Objects.nonNull(email) && email.equalsIgnoreCase(adminEmail)
                     ? List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))
                     : List.of();
         });
@@ -140,7 +187,7 @@ public class SecurityConfig {
                 final HttpServletRequest request, final HttpServletResponse response, final FilterChain filterChain)
                 throws ServletException, IOException {
             final var csrfToken = (CsrfToken) request.getAttribute(CsrfToken.class.getName());
-            if (csrfToken != null) {
+            if (Objects.nonNull(csrfToken)) {
                 // Force the token to be loaded so the cookie is written
                 csrfToken.getToken();
             }
@@ -151,7 +198,7 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         final var configuration = new CorsConfiguration();
-        configuration.setAllowedOriginPatterns(List.of("*"));
+        configuration.setAllowedOrigins(List.copyOf(corsOriginProperties.getAllowedOrigins()));
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
         configuration.setAllowCredentials(true);

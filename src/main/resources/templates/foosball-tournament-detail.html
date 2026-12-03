@@ -355,17 +355,25 @@
             return html;
         }
 
+        function escapeHtml(value) {
+            const div = document.createElement('div');
+            div.textContent = value == null ? '' : String(value);
+            return div.innerHTML;
+        }
+
         function renderMatch(match) {
-            const statusClass = match.status.toLowerCase();
+            const statusClass = escapeHtml((match.status || '').toLowerCase());
+            const team1Name = escapeHtml(match.team1DisplayName || 'TBD');
+            const team2Name = escapeHtml(match.team2DisplayName || 'TBD');
             let html = `<div class="match-container">`;
             html += `<div class="match ${statusClass}">`;
-            html += `<div class="match-header">Match ${match.matchNumber}</div>`;
+            html += `<div class="match-header">Match ${Number(match.matchNumber) || 0}</div>`;
 
             // Team 1
             const team1Winner = match.winnerDisplayName && match.team1DisplayName === match.winnerDisplayName;
             const team1Class = match.status === 'COMPLETED' ? (team1Winner ? 'winner' : 'loser') : '';
             html += `<div class="team ${team1Class}">`;
-            html += `<span class="team-name">${match.team1DisplayName || 'TBD'}</span>`;
+            html += `<span class="team-name">${team1Name}</span>`;
             if (match.status === 'COMPLETED' && team1Winner) {
                 html += `<i class="bi bi-trophy-fill text-warning"></i>`;
             }
@@ -375,7 +383,7 @@
             const team2Winner = match.winnerDisplayName && match.team2DisplayName === match.winnerDisplayName;
             const team2Class = match.status === 'COMPLETED' ? (team2Winner ? 'winner' : 'loser') : '';
             html += `<div class="team ${team2Class}">`;
-            html += `<span class="team-name">${match.team2DisplayName || 'TBD'}</span>`;
+            html += `<span class="team-name">${team2Name}</span>`;
             if (match.status === 'COMPLETED' && team2Winner) {
                 html += `<i class="bi bi-trophy-fill text-warning"></i>`;
             }
@@ -522,25 +530,30 @@
 
             let html = '';
             matches.forEach(match => {
+                const matchId = Number(match.id) || 0;
+                const roundNumber = Number(match.roundNumber) || 0;
+                const matchNumber = Number(match.matchNumber) || 0;
+                const team1Name = escapeHtml(match.team1DisplayName || 'Team 1');
+                const team2Name = escapeHtml(match.team2DisplayName || 'Team 2');
                 html += `
                     <div class="p-3 border-bottom">
                         <div class="mb-2">
-                            <strong>Round ${match.roundNumber}, Match ${match.matchNumber}</strong>
+                            <strong>Round ${roundNumber}, Match ${matchNumber}</strong>
                         </div>
-                        <form id="score-form-${match.id}" data-match-id="${match.id}">
+                        <form id="score-form-${matchId}" data-match-id="${matchId}">
                             <div class="row g-2 align-items-end">
                                 <div class="col-5">
-                                    <label class="form-label small mb-1">${match.team1DisplayName || 'Team 1'}</label>
+                                    <label class="form-label small mb-1">${team1Name}</label>
                                     <input type="number" class="form-control form-control-sm" min="0" max="10"
-                                           id="team1-score-${match.id}" required>
+                                           id="team1-score-${matchId}" required>
                                 </div>
                                 <div class="col-2 text-center">
                                     <span class="fw-bold">vs</span>
                                 </div>
                                 <div class="col-5">
-                                    <label class="form-label small mb-1">${match.team2DisplayName || 'Team 2'}</label>
+                                    <label class="form-label small mb-1">${team2Name}</label>
                                     <input type="number" class="form-control form-control-sm" min="0" max="10"
-                                           id="team2-score-${match.id}" required>
+                                           id="team2-score-${matchId}" required>
                                 </div>
                             </div>
                             <button type="submit" class="btn btn-primary btn-sm mt-2 w-100">
