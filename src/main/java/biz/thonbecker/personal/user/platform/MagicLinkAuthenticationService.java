@@ -90,7 +90,8 @@ public class MagicLinkAuthenticationService implements UserSessionResolver {
         }
 
         final var tokenEntity = loginToken.get();
-        final var enabledUser = userService.findUserById(tokenEntity.getUserId()).filter(User::isEnabled);
+        final var enabledUser =
+                userService.findUserById(tokenEntity.getUserId()).filter(User::isEnabled);
         if (enabledUser.isEmpty()) {
             eventPublisher.publishEvent(new LoginFailedEvent(tokenEntity.getUserId(), "account_disabled"));
             return Optional.empty();
@@ -120,7 +121,8 @@ public class MagicLinkAuthenticationService implements UserSessionResolver {
         return sessionRepository
                 .findBySessionHashAndRevokedAtIsNullAndExpiresAtAfter(hash(sessionToken), Instant.now())
                 .map(UserSessionEntity::getUserId)
-                .filter(userId -> userService.findUserById(userId).map(User::isEnabled).orElse(false));
+                .filter(userId ->
+                        userService.findUserById(userId).map(User::isEnabled).orElse(false));
     }
 
     @Transactional

@@ -42,7 +42,8 @@ class MagicLinkAuthenticationServiceTest {
     void doesNotIssueLoginTokenForDisabledUser() {
         final var disabledUser = new User(
                 "user-1", "blocked@example.com", "blocked@example.com", UserRole.USER, false, Instant.now(), null);
-        when(tokenRepository.countRecentRequests(anyString(), anyString(), any())).thenReturn(0L);
+        when(tokenRepository.countRecentRequests(anyString(), anyString(), any()))
+                .thenReturn(0L);
         when(userService.findUserByEmail("blocked@example.com")).thenReturn(Optional.of(disabledUser));
 
         service.requestLoginLink("blocked@example.com", "https://app.thonbecker.biz", "127.0.0.1", "/skatetricks");

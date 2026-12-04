@@ -40,7 +40,9 @@ public class Quiz {
     }
 
     public synchronized boolean recordAnswer(final Long questionId, final String playerId) {
-        return answeredByQuestion.computeIfAbsent(questionId, ignored -> new HashSet<>()).add(playerId);
+        return answeredByQuestion
+                .computeIfAbsent(questionId, ignored -> new HashSet<>())
+                .add(playerId);
     }
 
     public void nextQuestion() {

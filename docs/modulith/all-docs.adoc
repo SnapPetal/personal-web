@@ -1,10 +1,6 @@
 == PersonalApplication
 plantuml::components.puml[,,format=svg]
 
-== Budget Helper
-plantuml::module-budget.puml[,,format=svg]
-include::module-budget.adoc[]
-
 == Content Services
 plantuml::module-content.puml[,,format=svg]
 include::module-content.adoc[]
@@ -13,17 +9,9 @@ include::module-content.adoc[]
 plantuml::module-foosball.puml[,,format=svg]
 include::module-foosball.adoc[]
 
-== Landscape Planning
-plantuml::module-landscape.puml[,,format=svg]
-include::module-landscape.adoc[]
-
 == Shared Infrastructure
 plantuml::module-shared.puml[,,format=svg]
 include::module-shared.adoc[]
-
-== Skateboard Trick Analyzer
-plantuml::module-skatetricks.puml[,,format=svg]
-include::module-skatetricks.adoc[]
 
 == Trivia Quiz
 plantuml::module-trivia.puml[,,format=svg]
@@ -36,6 +24,18 @@ include::module-user.adoc[]
 == Booking
 plantuml::module-booking.puml[,,format=svg]
 include::module-booking.adoc[]
+
+== Budget Helper
+plantuml::module-budget.puml[,,format=svg]
+include::module-budget.adoc[]
+
+== Landscape Planning
+plantuml::module-landscape.puml[,,format=svg]
+include::module-landscape.adoc[]
+
+== Skateboard Trick Analyzer
+plantuml::module-skatetricks.puml[,,format=svg]
+include::module-skatetricks.adoc[]
 
 == Tankgame
 plantuml::module-tankgame.puml[,,format=svg]

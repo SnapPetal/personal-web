@@ -2,10 +2,6 @@
 
 This report is generated from Spring Modulith and ArchUnit metadata. It lists concrete classes that connect one application module to another.
 
-== Budget Helper
-
-No direct cross-module class dependencies.
-
 == Content Services
 
 No direct cross-module class dependencies.
@@ -14,15 +10,7 @@ No direct cross-module class dependencies.
 
 No direct cross-module class dependencies.
 
-== Landscape Planning
-
-No direct cross-module class dependencies.
-
 == Shared Infrastructure
-
-No direct cross-module class dependencies.
-
-== Skateboard Trick Analyzer
 
 No direct cross-module class dependencies.
 
@@ -51,6 +39,58 @@ No direct cross-module class dependencies.
 |`biz.thonbecker.personal.booking.platform.web`
 |Shared Infrastructure
 |`ServerExceptionReportedEvent`
+|`biz.thonbecker.personal.shared.api`
+|`DEFAULT`
+
+|===
+
+== Budget Helper
+
+[%autowidth.stretch, cols="1,2,1,1,2,1"]
+|===
+|Source class |Source package |Target module |Target class |Target package |Dependency types
+
+|`BudgetChatController`
+|`biz.thonbecker.personal.budget.platform.web`
+|Shared Infrastructure
+|`FixedWindowRateLimiter`
+|`biz.thonbecker.personal.shared.api`
+|`DEFAULT`
+
+|===
+
+== Landscape Planning
+
+[%autowidth.stretch, cols="1,2,1,1,2,1"]
+|===
+|Source class |Source package |Target module |Target class |Target package |Dependency types
+
+|`LandscapeController`
+|`biz.thonbecker.personal.landscape.platform.web`
+|Shared Infrastructure
+|`FixedWindowRateLimiter`
+|`biz.thonbecker.personal.shared.api`
+|`DEFAULT`
+
+|===
+
+== Skateboard Trick Analyzer
+
+[%autowidth.stretch, cols="1,2,1,1,2,1"]
+|===
+|Source class |Source package |Target module |Target class |Target package |Dependency types
+
+|`SkateTricksController`
+|`biz.thonbecker.personal.skatetricks.platform.web`
+|Shared Infrastructure
+|`FixedWindowRateLimiter`
+|`biz.thonbecker.personal.shared.api`
+|`DEFAULT`
+
+|`SkateTricksWebSocketController`
+|`biz.thonbecker.personal.skatetricks.platform.web`
+|Shared Infrastructure
+|`FixedWindowRateLimiter`
 |`biz.thonbecker.personal.shared.api`
 |`DEFAULT`
 

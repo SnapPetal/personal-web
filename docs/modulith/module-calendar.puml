@@ -17,9 +17,9 @@ top to bottom direction
 
 System_Boundary("PersonalApplication_boundary", "PersonalApplication", $tags="") {
   Container_Boundary("PersonalApplication.PersonalApplication_boundary", "PersonalApplication", $tags="") {
-    Component(PersonalApplication.PersonalApplication.Booking, "Booking", $techn="Module", $descr="", $tags="", $link="")
     Component(PersonalApplication.PersonalApplication.CalendarIntegration, "Calendar Integration", $techn="Module", $descr="", $tags="", $link="")
     Component(PersonalApplication.PersonalApplication.SharedInfrastructure, "Shared Infrastructure", $techn="Module", $descr="", $tags="", $link="")
+    Component(PersonalApplication.PersonalApplication.Booking, "Booking", $techn="Module", $descr="", $tags="", $link="")
   }
 
 }

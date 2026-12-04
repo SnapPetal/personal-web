@@ -36,7 +36,9 @@ class SkateTricksWebSocketController {
 
     @MessageMapping("/skatetricks/analyze")
     public void analyzeFrames(final FrameAnalysisRequest request, final Principal principal) {
-        if (Objects.isNull(principal) || Objects.isNull(principal.getName()) || principal.getName().isBlank()) {
+        if (Objects.isNull(principal)
+                || Objects.isNull(principal.getName())
+                || principal.getName().isBlank()) {
             return;
         }
         if (Objects.isNull(request)

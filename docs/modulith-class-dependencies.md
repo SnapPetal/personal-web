@@ -18,6 +18,9 @@ flowchart LR
     biz_thonbecker_personal_booking_api_BookingStartedEvent["BookingStartedEvent<br/>booking.api"]
     biz_thonbecker_personal_booking_api_BookingSubmittedEvent["BookingSubmittedEvent<br/>booking.api"]
   end
+  subgraph Budget_Helper["Budget Helper"]
+    biz_thonbecker_personal_budget_platform_web_BudgetChatController["BudgetChatController<br/>budget.platform.web"]
+  end
   subgraph Calendar_Integration["Calendar Integration"]
     biz_thonbecker_personal_calendar_platform_CalDavService["CalDavService<br/>calendar.platform"]
     biz_thonbecker_personal_calendar_platform_CalendarEventListener["CalendarEventListener<br/>calendar.platform"]
@@ -34,6 +37,7 @@ flowchart LR
   end
   subgraph Landscape_Planning["Landscape Planning"]
     biz_thonbecker_personal_landscape_api_LandscapeAnalysisCompletedEvent["LandscapeAnalysisCompletedEvent<br/>landscape.api"]
+    biz_thonbecker_personal_landscape_platform_web_LandscapeController["LandscapeController<br/>landscape.platform.web"]
     biz_thonbecker_personal_landscape_api_LandscapePlanSavedEvent["LandscapePlanSavedEvent<br/>landscape.api"]
     biz_thonbecker_personal_landscape_api_LandscapePlantAddedEvent["LandscapePlantAddedEvent<br/>landscape.api"]
     biz_thonbecker_personal_landscape_api_LandscapePreviewGeneratedEvent["LandscapePreviewGeneratedEvent<br/>landscape.api"]
@@ -46,10 +50,13 @@ flowchart LR
   end
   subgraph Shared_Infrastructure["Shared Infrastructure"]
     biz_thonbecker_personal_shared_api_CorsOriginProperties["CorsOriginProperties<br/>shared.api"]
+    biz_thonbecker_personal_shared_api_FixedWindowRateLimiter["FixedWindowRateLimiter<br/>shared.api"]
     biz_thonbecker_personal_shared_api_Frame["Frame<br/>shared.api"]
     biz_thonbecker_personal_shared_api_ServerExceptionReportedEvent["ServerExceptionReportedEvent<br/>shared.api"]
   end
   subgraph Skateboard_Trick_Analyzer["Skateboard Trick Analyzer"]
+    biz_thonbecker_personal_skatetricks_platform_web_SkateTricksController["SkateTricksController<br/>skatetricks.platform.web"]
+    biz_thonbecker_personal_skatetricks_platform_web_SkateTricksWebSocketController["SkateTricksWebSocketController<br/>skatetricks.platform.web"]
     biz_thonbecker_personal_skatetricks_api_SkatetricksAnalysisCompletedEvent["SkatetricksAnalysisCompletedEvent<br/>skatetricks.api"]
     biz_thonbecker_personal_skatetricks_api_SkatetricksAnalysisStartedEvent["SkatetricksAnalysisStartedEvent<br/>skatetricks.api"]
     biz_thonbecker_personal_skatetricks_api_SkatetricksAttemptVerifiedEvent["SkatetricksAttemptVerifiedEvent<br/>skatetricks.api"]
@@ -74,6 +81,10 @@ flowchart LR
   end
   biz_thonbecker_personal_booking_platform_web_BookingController -->|"DEFAULT"| biz_thonbecker_personal_shared_api_ServerExceptionReportedEvent
   biz_thonbecker_personal_booking_platform_web_BookingRequestExceptionHandler -->|"DEFAULT"| biz_thonbecker_personal_shared_api_ServerExceptionReportedEvent
+  biz_thonbecker_personal_budget_platform_web_BudgetChatController -->|"DEFAULT"| biz_thonbecker_personal_shared_api_FixedWindowRateLimiter
+  biz_thonbecker_personal_landscape_platform_web_LandscapeController -->|"DEFAULT"| biz_thonbecker_personal_shared_api_FixedWindowRateLimiter
+  biz_thonbecker_personal_skatetricks_platform_web_SkateTricksController -->|"DEFAULT"| biz_thonbecker_personal_shared_api_FixedWindowRateLimiter
+  biz_thonbecker_personal_skatetricks_platform_web_SkateTricksWebSocketController -->|"DEFAULT"| biz_thonbecker_personal_shared_api_FixedWindowRateLimiter
   biz_thonbecker_personal_tankgame_web_TankGameRawWebSocketConfig -->|"DEFAULT, USES_COMPONENT"| biz_thonbecker_personal_shared_api_CorsOriginProperties
   biz_thonbecker_personal_analytics_platform_service_PostHogEventListener -->|"DEFAULT, EVENT_LISTENER"| biz_thonbecker_personal_booking_api_BookingAvailabilityViewedEvent
   biz_thonbecker_personal_analytics_platform_service_PostHogEventListener -->|"DEFAULT, EVENT_LISTENER"| biz_thonbecker_personal_booking_api_BookingCancelledEvent
