@@ -159,7 +159,9 @@ public class TriviaService {
         }
 
         Question currentQuestion = quiz.getCurrentQuestion();
-        if (currentQuestion != null && currentQuestion.getId().equals(questionId)) {
+        if (currentQuestion != null
+                && currentQuestion.getId().equals(questionId)
+                && quiz.recordAnswer(questionId, playerId)) {
             final var correct = selectedOption == currentQuestion.getCorrectAnswerIndex();
             eventPublisher.publishEvent(new TriviaAnswerSubmittedEvent(playerId, quizId, questionId, correct));
             // Check if answer is correct
@@ -180,10 +182,18 @@ public class TriviaService {
     }
 
     @Transactional
-    public QuizState nextQuestion(Long quizId) {
+    public QuizState nextQuestion(final Long quizId, final String playerId) {
         Quiz quiz = quizzes.get(quizId);
         if (quiz == null) {
             return null;
+        }
+        if (quiz.getCreatorId() == null || !quiz.getCreatorId().equals(playerId)) {
+            log.warn(
+                    "Player {} attempted to advance quiz {} but is not the creator (creator: {})",
+                    playerId,
+                    quizId,
+                    quiz.getCreatorId());
+            throw new IllegalArgumentException("Only the quiz creator can advance the quiz");
         }
 
         quiz.nextQuestion();

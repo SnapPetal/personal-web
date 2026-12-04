@@ -848,7 +848,14 @@
     renderSeasonalPreview(buildLocalSeasonalPreview());
 
     try {
-      const response = await fetch(`/landscape/plans/${planId}/seasons`);
+      const headers = {};
+      if (csrfToken && csrfHeader) {
+        headers[csrfHeader] = csrfToken;
+      }
+      const response = await fetch(`/landscape/plans/${planId}/seasons`, {
+        method: "POST",
+        headers,
+      });
       if (!response.ok) throw new Error("Failed to load seasonal analysis");
 
       const analysis = await response.json();

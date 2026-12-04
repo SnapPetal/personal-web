@@ -9,7 +9,11 @@ document.addEventListener("alpine:init", () => {
 
     renderMarkdown(content) {
       return DOMPurify.sanitize(
-        marked.parse(content, { breaks: true, gfm: true })
+        marked.parse(content, { breaks: true, gfm: true }),
+        {
+          FORBID_TAGS: ["img", "iframe", "object", "embed", "svg", "form"],
+          ALLOW_DATA_ATTR: false,
+        }
       );
     },
 

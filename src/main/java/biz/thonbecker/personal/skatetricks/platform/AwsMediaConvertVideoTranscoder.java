@@ -147,6 +147,7 @@ class AwsMediaConvertVideoTranscoder implements VideoTranscoder {
 
         try {
             if (isMp4(originalFilename)) {
+                validateUploadedMp4Header(inputKey);
                 String outputKey = outputKeyPrefix + sanitizeBaseName(originalFilename) + ".mp4";
                 log.info(
                         "event=transcode_copy_passthrough inputKey={} outputKey={} filename={}",
@@ -339,7 +340,38 @@ class AwsMediaConvertVideoTranscoder implements VideoTranscoder {
         return keys.get(0);
     }
 
-    private byte[] downloadOutput(String outputKey) {
+    private static final long MAX_DOWNLOAD_BYTES = 100L * 1024 * 1024;
+
+    private void validateUploadedMp4Header(final String inputKey) throws VideoTranscodingException {
+        final var header = s3Client.getObjectAsBytes(GetObjectRequest.builder()
+                        .bucket(inputBucket)
+                        .key(inputKey)
+                        .range("bytes=0-11")
+                        .build())
+                .asByteArray();
+        if (!isValidMp4Header(header)) {
+            throw new VideoTranscodingException("Uploaded file does not have a valid MP4 header");
+        }
+    }
+
+    static boolean isValidMp4Header(final byte[] header) {
+        if (Objects.isNull(header) || header.length < 12) {
+            return false;
+        }
+        // ISO BMFF / MP4 container starts with a box whose type at bytes 4..7 is "ftyp"
+        return header[4] == 'f' && header[5] == 't' && header[6] == 'y' && header[7] == 'p';
+    }
+
+    private byte[] downloadOutput(final String outputKey) throws VideoTranscodingException {
+        final var head = s3Client.headObject(
+                software.amazon.awssdk.services.s3.model.HeadObjectRequest.builder()
+                        .bucket(outputBucket)
+                        .key(outputKey)
+                        .build());
+        if (Objects.nonNull(head.contentLength()) && head.contentLength() > MAX_DOWNLOAD_BYTES) {
+            throw new VideoTranscodingException(
+                    "Transcoded video exceeds maximum in-memory size of " + MAX_DOWNLOAD_BYTES + " bytes");
+        }
         return s3Client.getObjectAsBytes(GetObjectRequest.builder()
                         .bucket(outputBucket)
                         .key(outputKey)

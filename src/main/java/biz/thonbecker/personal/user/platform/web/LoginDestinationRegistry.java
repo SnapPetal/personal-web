@@ -9,7 +9,8 @@ final class LoginDestinationRegistry {
     private static final List<LoginDestination> DESTINATIONS = List.of(
             new LoginDestination("/trivia", "Trivia"),
             new LoginDestination("/landscape", "Landscape"),
-            new LoginDestination("/budget", "Budget Helper"));
+            new LoginDestination("/budget", "Budget Helper"),
+            new LoginDestination("/skatetricks", "Skate Tricks"));
 
     private LoginDestinationRegistry() {}
 

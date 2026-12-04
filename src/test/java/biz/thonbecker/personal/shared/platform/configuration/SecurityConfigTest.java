@@ -61,6 +61,11 @@ class SecurityConfigTest {
         mockMvc.perform(get("/actuator/modulith")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/booking/admin/api/snapshot")).andExpect(status().isUnauthorized());
         mockMvc.perform(post("/skatetricks/attempts/1/verify")).andExpect(status().isForbidden());
+        mockMvc.perform(get("/skatetricks"))
+                .andExpect(status().isFound())
+                .andExpect(header().string(HttpHeaders.LOCATION, "/auth/login?redirect=%2Fskatetricks"));
+        mockMvc.perform(get("/skatetricks-websocket/info")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/quiz-websocket/info")).andExpect(status().isUnauthorized());
     }
 
     @Test

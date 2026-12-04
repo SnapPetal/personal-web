@@ -58,6 +58,9 @@ public class MagicLinkAuthenticationService implements UserSessionResolver {
         final var user = userService
                 .findUserByEmail(normalizedEmail)
                 .orElseGet(() -> userService.registerUser(normalizedEmail, normalizedEmail));
+        if (!user.isEnabled()) {
+            return;
+        }
         final var token = UUID.randomUUID().toString() + UUID.randomUUID();
         final var now = Instant.now();
         final var loginToken = new UserLoginTokenEntity();
@@ -86,6 +89,13 @@ public class MagicLinkAuthenticationService implements UserSessionResolver {
         }
 
         final var tokenEntity = loginToken.get();
+        final var enabledUser = userService
+                .findUserById(tokenEntity.getUserId())
+                .filter(biz.thonbecker.personal.user.domain.User::isEnabled);
+        if (enabledUser.isEmpty()) {
+            eventPublisher.publishEvent(new LoginFailedEvent(tokenEntity.getUserId(), "account_disabled"));
+            return Optional.empty();
+        }
         final var now = Instant.now();
         tokenEntity.setUsedAt(now);
         loginTokenRepository.save(tokenEntity);
@@ -110,7 +120,11 @@ public class MagicLinkAuthenticationService implements UserSessionResolver {
         }
         return sessionRepository
                 .findBySessionHashAndRevokedAtIsNullAndExpiresAtAfter(hash(sessionToken), Instant.now())
-                .map(UserSessionEntity::getUserId);
+                .map(UserSessionEntity::getUserId)
+                .filter(userId -> userService
+                        .findUserById(userId)
+                        .map(biz.thonbecker.personal.user.domain.User::isEnabled)
+                        .orElse(false));
     }
 
     @Transactional

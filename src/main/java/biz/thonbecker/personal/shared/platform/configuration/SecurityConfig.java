@@ -55,7 +55,10 @@ public class SecurityConfig {
                                 "/trivia/**",
                                 "/budget",
                                 "/budget/**",
-                                "/skatetricks/attempts/*/verify")
+                                "/skatetricks",
+                                "/skatetricks/**",
+                                "/skatetricks-websocket/**",
+                                "/quiz-websocket/**")
                         .authenticated()
                         .requestMatchers("/booking/admin/**")
                         .hasRole("ADMIN")
@@ -78,15 +81,6 @@ public class SecurityConfig {
                                 "/api/bible/**",
                                 "/api/joke",
                                 "/api/experience/count",
-                                "/skatetricks",
-                                "/skatetricks/upload-url",
-                                "/skatetricks/convert",
-                                "/skatetricks/convert/*/status",
-                                "/skatetricks/analyze",
-                                "/skatetricks/analyze/*",
-                                "/skatetricks/analyze/*/status",
-                                "/skatetricks-websocket/**",
-                                "/quiz-websocket/**",
                                 "/tankgame",
                                 "/tankgame/**",
                                 "/tankgame-ws",
@@ -118,9 +112,12 @@ public class SecurityConfig {
                         oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
                 .exceptionHandling(exceptionHandling -> exceptionHandling.defaultAuthenticationEntryPointFor(
                         (request, response, exception) -> {
-                            final var redirect = request.getRequestURI().startsWith("/trivia")
+                            final var uri = request.getRequestURI();
+                            final var redirect = uri.startsWith("/trivia")
                                     ? "/trivia"
-                                    : request.getRequestURI().startsWith("/budget") ? "/budget" : "/landscape";
+                                    : uri.startsWith("/budget")
+                                            ? "/budget"
+                                            : uri.startsWith("/skatetricks") ? "/skatetricks" : "/landscape";
                             response.sendRedirect(
                                     "/auth/login?redirect=" + URLEncoder.encode(redirect, StandardCharsets.UTF_8));
                         },
@@ -130,7 +127,9 @@ public class SecurityConfig {
                                 request -> request.getRequestURI().equals("/budget"),
                                 request -> request.getRequestURI().startsWith("/budget/"),
                                 request -> request.getRequestURI().equals("/landscape"),
-                                request -> request.getRequestURI().startsWith("/landscape/"))))
+                                request -> request.getRequestURI().startsWith("/landscape/"),
+                                request -> request.getRequestURI().equals("/skatetricks"),
+                                request -> request.getRequestURI().startsWith("/skatetricks/"))))
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .csrf(csrf -> csrf.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
                         .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
