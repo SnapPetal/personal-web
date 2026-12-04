@@ -8,6 +8,7 @@ import biz.thonbecker.personal.user.api.UserLoggedOutEvent;
 import biz.thonbecker.personal.user.api.UserLoginEvent;
 import biz.thonbecker.personal.user.api.UserLoginLinkRequestedEvent;
 import biz.thonbecker.personal.user.api.UserSessionResolver;
+import biz.thonbecker.personal.user.domain.User;
 import biz.thonbecker.personal.user.platform.persistence.UserLoginTokenEntity;
 import biz.thonbecker.personal.user.platform.persistence.UserLoginTokenRepository;
 import biz.thonbecker.personal.user.platform.persistence.UserService;
@@ -89,9 +90,7 @@ public class MagicLinkAuthenticationService implements UserSessionResolver {
         }
 
         final var tokenEntity = loginToken.get();
-        final var enabledUser = userService
-                .findUserById(tokenEntity.getUserId())
-                .filter(biz.thonbecker.personal.user.domain.User::isEnabled);
+        final var enabledUser = userService.findUserById(tokenEntity.getUserId()).filter(User::isEnabled);
         if (enabledUser.isEmpty()) {
             eventPublisher.publishEvent(new LoginFailedEvent(tokenEntity.getUserId(), "account_disabled"));
             return Optional.empty();
@@ -121,10 +120,7 @@ public class MagicLinkAuthenticationService implements UserSessionResolver {
         return sessionRepository
                 .findBySessionHashAndRevokedAtIsNullAndExpiresAtAfter(hash(sessionToken), Instant.now())
                 .map(UserSessionEntity::getUserId)
-                .filter(userId -> userService
-                        .findUserById(userId)
-                        .map(biz.thonbecker.personal.user.domain.User::isEnabled)
-                        .orElse(false));
+                .filter(userId -> userService.findUserById(userId).map(User::isEnabled).orElse(false));
     }
 
     @Transactional

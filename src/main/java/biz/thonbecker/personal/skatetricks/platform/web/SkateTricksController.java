@@ -149,8 +149,7 @@ class SkateTricksController {
             return ResponseEntity.notFound().build();
         }
 
-        conversionStatuses.put(
-                request.videoId(), new ConversionStatus(ownerId, "pending", 0, null, null, null, null));
+        conversionStatuses.put(request.videoId(), new ConversionStatus(ownerId, "pending", 0, null, null, null, null));
 
         try {
             conversionExecutor.submit(() -> processVideoConversion(

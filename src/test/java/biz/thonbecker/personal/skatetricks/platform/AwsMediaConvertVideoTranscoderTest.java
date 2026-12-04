@@ -48,7 +48,6 @@ class AwsMediaConvertVideoTranscoderTest {
 
         assertThat(AwsMediaConvertVideoTranscoder.isValidMp4Header(validMp4)).isTrue();
         assertThat(AwsMediaConvertVideoTranscoder.isValidMp4Header(htmlPayload)).isFalse();
-        assertThat(AwsMediaConvertVideoTranscoder.isValidMp4Header(new byte[] {1, 2, 3}))
-                .isFalse();
+        assertThat(AwsMediaConvertVideoTranscoder.isValidMp4Header(new byte[] {1, 2, 3})).isFalse();
     }
 }

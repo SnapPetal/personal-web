@@ -118,15 +118,13 @@ class BudgetChatControllerTest {
         when(chatService.answer(eq("user-42"), eq(conversationId), eq("First question"), eq(List.of())))
                 .thenReturn("First answer");
 
-        limitedMvc
-                .perform(multipart("/budget/chat")
+        limitedMvc.perform(multipart("/budget/chat")
                         .param("message", "First question")
                         .param("conversationId", conversationId.toString())
                         .principal(authentication))
                 .andExpect(status().isOk());
 
-        limitedMvc
-                .perform(multipart("/budget/chat")
+        limitedMvc.perform(multipart("/budget/chat")
                         .param("message", "Second question")
                         .param("conversationId", conversationId.toString())
                         .principal(authentication))

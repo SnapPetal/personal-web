@@ -363,11 +363,7 @@ class AwsMediaConvertVideoTranscoder implements VideoTranscoder {
     }
 
     private byte[] downloadOutput(final String outputKey) throws VideoTranscodingException {
-        final var head = s3Client.headObject(
-                software.amazon.awssdk.services.s3.model.HeadObjectRequest.builder()
-                        .bucket(outputBucket)
-                        .key(outputKey)
-                        .build());
+        final var head = s3Client.headObject(r -> r.bucket(outputBucket).key(outputKey));
         if (Objects.nonNull(head.contentLength()) && head.contentLength() > MAX_DOWNLOAD_BYTES) {
             throw new VideoTranscodingException(
                     "Transcoded video exceeds maximum in-memory size of " + MAX_DOWNLOAD_BYTES + " bytes");
