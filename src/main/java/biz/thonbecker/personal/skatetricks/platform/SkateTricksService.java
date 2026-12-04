@@ -150,12 +150,14 @@ public class SkateTricksService {
 
         entity.setVerified(true);
         if (correctedTrickName != null && !correctedTrickName.isBlank()) {
-            entity.setVerifiedTrickName(correctedTrickName);
+            final var validatedTrick = TrickCatalog.parseExact(correctedTrickName)
+                    .orElseThrow(() -> new IllegalArgumentException("Unsupported trick name"));
+            entity.setVerifiedTrickName(validatedTrick.name());
             log.info(
                     "event=attempt_corrected attemptId={} originalTrick={} correctedTrick={}",
                     attemptId,
                     entity.getTrickName(),
-                    correctedTrickName);
+                    validatedTrick.name());
         } else {
             log.info(
                     "event=attempt_confirmed attemptId={} trick={} confidence={}",

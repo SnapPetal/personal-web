@@ -97,14 +97,18 @@ class QuizWebSocketController {
     }
 
     @MessageMapping("/quiz/next")
-    public void nextQuestion(NextQuestionRequest request) {
-        log.info("Moving to next question for quiz: {}", request.quizId());
+    public void nextQuestion(final NextQuestionRequest request, final Principal principal) {
+        log.info("Player {} attempting to advance quiz: {}", principal.getName(), request.quizId());
 
-        QuizState state = triviaService.nextQuestion(request.quizId());
+        try {
+            final QuizState state = triviaService.nextQuestion(request.quizId(), principal.getName());
 
-        if (state != null) {
-            messagingTemplate.convertAndSend("/topic/quiz/state/" + request.quizId(), state);
-            log.info("Quiz {} moved to next question", request.quizId());
+            if (state != null) {
+                messagingTemplate.convertAndSend("/topic/quiz/state/" + request.quizId(), state);
+                log.info("Quiz {} moved to next question", request.quizId());
+            }
+        } catch (final IllegalArgumentException e) {
+            log.warn("Failed to advance quiz {}: {}", request.quizId(), e.getMessage());
         }
     }
 }

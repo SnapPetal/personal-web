@@ -1,12 +1,15 @@
 package biz.thonbecker.personal.skatetricks.platform.web;
 
+import biz.thonbecker.personal.shared.api.FixedWindowRateLimiter;
 import biz.thonbecker.personal.skatetricks.api.TrickAnalysisResult;
 import biz.thonbecker.personal.skatetricks.platform.SkateTricksService;
 import biz.thonbecker.personal.skatetricks.platform.SkateTricksUploadService;
 import biz.thonbecker.personal.skatetricks.platform.SkatetricksObservability;
 import jakarta.annotation.PreDestroy;
-import java.net.URI;
+import java.security.Principal;
+import java.time.Duration;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
@@ -34,20 +37,29 @@ class SkateTricksController {
     private static final int STATUS_TTL_MINUTES = 10;
     private static final int WORKER_THREADS = 2;
     private static final int MAX_QUEUE_DEPTH = 20;
+    private static final int MAX_CACHED_VIDEOS = 4;
+    private static final long MAX_CACHED_VIDEO_BYTES = 25L * 1024 * 1024;
+    private static final int MAX_REQUESTS_PER_WINDOW = 10;
+    private static final Duration RATE_LIMIT_WINDOW = Duration.ofMinutes(10);
 
     private final SkateTricksService skateTricksService;
     private final SkateTricksUploadService uploadService;
     private final SimpMessagingTemplate messagingTemplate;
     private final SkatetricksObservability observability;
+    private final FixedWindowRateLimiter uploadRateLimiter =
+            new FixedWindowRateLimiter(MAX_REQUESTS_PER_WINDOW, RATE_LIMIT_WINDOW);
+    private final FixedWindowRateLimiter analysisRateLimiter =
+            new FixedWindowRateLimiter(MAX_REQUESTS_PER_WINDOW, RATE_LIMIT_WINDOW);
 
     @Value("${skatetricks.upload.max-file-size:500MB}")
     private DataSize maxUploadSize;
 
-    // Converted videos stay in memory briefly for fast follow-up analysis; playback comes from the CDN URL.
+    // Small converted videos stay in memory briefly for fast follow-up analysis; playback comes from the CDN URL.
     private final Map<String, byte[]> convertedVideos = new ConcurrentHashMap<>();
     private final Map<String, UploadReservation> uploadReservations = new ConcurrentHashMap<>();
     private final Map<String, ConversionStatus> conversionStatuses = new ConcurrentHashMap<>();
     private final Map<String, AnalysisStatus> analysisStatuses = new ConcurrentHashMap<>();
+    private final Map<Long, String> attemptOwners = new ConcurrentHashMap<>();
     private final ScheduledExecutorService cleanupExecutor = Executors.newSingleThreadScheduledExecutor();
     private final ExecutorService conversionExecutor = new ThreadPoolExecutor(
             WORKER_THREADS,
@@ -84,7 +96,15 @@ class SkateTricksController {
     private String outputPrefix = "skatetricks/output/";
 
     @PostMapping("/skatetricks/upload-url")
-    public ResponseEntity<UploadUrlResponse> createUploadUrl(@RequestBody final UploadUrlRequest request) {
+    public ResponseEntity<UploadUrlResponse> createUploadUrl(
+            @RequestBody final UploadUrlRequest request, final Principal principal) {
+        final var ownerId = requireOwnerId(principal);
+        if (Objects.isNull(ownerId)) {
+            return ResponseEntity.status(401).build();
+        }
+        if (uploadRateLimiter.isLimited(ownerId)) {
+            return ResponseEntity.status(429).build();
+        }
         if (request == null || isBlank(request.filename()) || request.size() == null || request.size() <= 0) {
             return ResponseEntity.badRequest().build();
         }
@@ -99,7 +119,8 @@ class SkateTricksController {
         } catch (final IllegalArgumentException e) {
             return ResponseEntity.badRequest().build();
         }
-        uploadReservations.put(videoId, new UploadReservation(upload.inputKey(), request.filename(), request.size()));
+        uploadReservations.put(
+                videoId, new UploadReservation(ownerId, upload.inputKey(), request.filename(), request.size()));
         scheduleUploadReservationCleanup(videoId);
 
         return ResponseEntity.ok(
@@ -107,7 +128,12 @@ class SkateTricksController {
     }
 
     @PostMapping("/skatetricks/convert")
-    public ResponseEntity<ConvertResponse> startConversion(@RequestBody ConvertStartRequest request) {
+    public ResponseEntity<ConvertResponse> startConversion(
+            @RequestBody final ConvertStartRequest request, final Principal principal) {
+        final var ownerId = requireOwnerId(principal);
+        if (Objects.isNull(ownerId)) {
+            return ResponseEntity.status(401).build();
+        }
         if (request == null
                 || isBlank(request.videoId())
                 || isBlank(request.inputKey())
@@ -116,16 +142,18 @@ class SkateTricksController {
             return ResponseEntity.badRequest().build();
         }
 
-        UploadReservation reservation = uploadReservations.get(request.videoId());
-        if (reservation == null || !reservation.inputKey().equals(request.inputKey())) {
+        final var reservation = uploadReservations.get(request.videoId());
+        if (Objects.isNull(reservation)
+                || !Objects.equals(reservation.ownerId(), ownerId)
+                || !reservation.inputKey().equals(request.inputKey())) {
             return ResponseEntity.notFound().build();
         }
 
-        conversionStatuses.put(request.videoId(), new ConversionStatus("pending", 0, null, null, null, null));
+        conversionStatuses.put(request.videoId(), new ConversionStatus(ownerId, "pending", 0, null, null, null, null));
 
         try {
             conversionExecutor.submit(() -> processVideoConversion(
-                    request.videoId(), request.sessionId(), request.inputKey(), request.filename()));
+                    ownerId, request.videoId(), request.sessionId(), request.inputKey(), request.filename()));
         } catch (RejectedExecutionException e) {
             conversionStatuses.remove(request.videoId());
             return ResponseEntity.status(429).build();
@@ -134,10 +162,11 @@ class SkateTricksController {
         return ResponseEntity.accepted().body(new ConvertResponse(request.videoId(), 0, "pending"));
     }
 
-    private void processVideoConversion(String videoId, String sessionId, String inputKey, String filename) {
+    private void processVideoConversion(
+            final String ownerId, String videoId, String sessionId, String inputKey, String filename) {
         final var scope = observability.start("controller.upload_conversion");
         try {
-            updateConversionStatus(videoId, sessionId, "converting", 10, null, null, null);
+            updateConversionStatus(ownerId, videoId, sessionId, "converting", 10, null, null, null);
 
             log.info(
                     "event=upload_conversion_started videoId={} sessionId={} inputKey={}",
@@ -148,7 +177,9 @@ class SkateTricksController {
             byte[] mp4Data = transcodedVideo.mp4Data();
             observability.recordPayloadSize("converted_video", mp4Data.length, "source", "upload");
 
-            convertedVideos.put(videoId, mp4Data);
+            if (mp4Data.length <= MAX_CACHED_VIDEO_BYTES && convertedVideos.size() < MAX_CACHED_VIDEOS) {
+                convertedVideos.put(videoId, mp4Data);
+            }
             uploadReservations.remove(videoId);
 
             cleanupExecutor.schedule(
@@ -161,6 +192,7 @@ class SkateTricksController {
                     TimeUnit.MINUTES);
 
             updateConversionStatus(
+                    ownerId,
                     videoId,
                     sessionId,
                     "complete",
@@ -173,8 +205,8 @@ class SkateTricksController {
         } catch (Exception e) {
             log.error("event=upload_conversion_failed videoId={} sessionId={}", videoId, sessionId, e);
             String error = buildConversionErrorMessage(e);
-            conversionStatuses.put(videoId, new ConversionStatus("error", 0, null, error, null, null));
-            updateConversionStatus(videoId, sessionId, "error", 0, null, null, null, error);
+            conversionStatuses.put(videoId, new ConversionStatus(ownerId, "error", 0, null, error, null, null));
+            updateConversionStatus(ownerId, videoId, sessionId, "error", 0, null, null, null, error);
             scheduleConversionStatusCleanup(videoId);
             observability.incrementStage("upload_conversion", "failure");
             observability.failure(scope, e, "source", "upload");
@@ -202,6 +234,7 @@ class SkateTricksController {
     }
 
     private void updateConversionStatus(
+            final String ownerId,
             String videoId,
             String sessionId,
             String status,
@@ -209,10 +242,11 @@ class SkateTricksController {
             Long size,
             String videoUrl,
             String outputKey) {
-        updateConversionStatus(videoId, sessionId, status, progress, size, videoUrl, outputKey, null);
+        updateConversionStatus(ownerId, videoId, sessionId, status, progress, size, videoUrl, outputKey, null);
     }
 
     private void updateConversionStatus(
+            final String ownerId,
             String videoId,
             String sessionId,
             String status,
@@ -221,7 +255,7 @@ class SkateTricksController {
             String videoUrl,
             String outputKey,
             String error) {
-        ConversionStatus convStatus = new ConversionStatus(status, progress, size, error, videoUrl, outputKey);
+        ConversionStatus convStatus = new ConversionStatus(ownerId, status, progress, size, error, videoUrl, outputKey);
         conversionStatuses.put(videoId, convStatus);
 
         ConversionStatusUpdate update =
@@ -230,9 +264,14 @@ class SkateTricksController {
     }
 
     @GetMapping("/skatetricks/convert/{videoId}/status")
-    public ResponseEntity<ConversionStatusUpdate> getConversionStatus(@PathVariable String videoId) {
-        ConversionStatus status = conversionStatuses.get(videoId);
-        if (status == null) {
+    public ResponseEntity<ConversionStatusUpdate> getConversionStatus(
+            @PathVariable final String videoId, final Principal principal) {
+        final var ownerId = requireOwnerId(principal);
+        if (Objects.isNull(ownerId)) {
+            return ResponseEntity.status(401).build();
+        }
+        final var status = conversionStatuses.get(videoId);
+        if (Objects.isNull(status) || !Objects.equals(status.ownerId(), ownerId)) {
             return ResponseEntity.notFound().build();
         }
         return ResponseEntity.ok(new ConversionStatusUpdate(
@@ -247,29 +286,37 @@ class SkateTricksController {
 
     @PostMapping("/skatetricks/analyze/{videoId}")
     public ResponseEntity<AnalysisResponse> analyzeVideo(
-            @PathVariable String videoId, @RequestBody AnalyzeRequest request) {
-        AnalyzeRequest enrichedRequest =
+            @PathVariable final String videoId, @RequestBody final AnalyzeRequest request, final Principal principal) {
+        final var enrichedRequest =
                 new AnalyzeRequest(request != null ? request.sessionId() : null, videoId, null, null);
-        return analyzeVideo(enrichedRequest);
+        return analyzeVideo(enrichedRequest, principal);
     }
 
     @PostMapping("/skatetricks/analyze")
-    public ResponseEntity<AnalysisResponse> analyzeVideo(@RequestBody AnalyzeRequest request) {
+    public ResponseEntity<AnalysisResponse> analyzeVideo(
+            @RequestBody final AnalyzeRequest request, final Principal principal) {
+        final var ownerId = requireOwnerId(principal);
+        if (Objects.isNull(ownerId)) {
+            return ResponseEntity.status(401).build();
+        }
+        if (analysisRateLimiter.isLimited(ownerId)) {
+            return ResponseEntity.status(429).build();
+        }
         if (request == null || isBlank(request.sessionId())) {
             return ResponseEntity.badRequest().build();
         }
 
-        AnalysisSource analysisSource = resolveAnalysisSource(request);
-        if (analysisSource == null) {
+        final var analysisSource = resolveAnalysisSource(request, ownerId);
+        if (Objects.isNull(analysisSource)) {
             return ResponseEntity.notFound().build();
         }
 
-        String analysisId = UUID.randomUUID().toString();
-        analysisStatuses.put(analysisId, new AnalysisStatus("pending", null, null));
+        final var analysisId = UUID.randomUUID().toString();
+        analysisStatuses.put(analysisId, new AnalysisStatus(ownerId, "pending", null, null));
 
         try {
             analysisExecutor.submit(() -> processAnalysis(
-                    analysisId, request.sessionId(), analysisSource.videoData(), analysisSource.outputKey()));
+                    ownerId, analysisId, request.sessionId(), analysisSource.videoData(), analysisSource.outputKey()));
         } catch (RejectedExecutionException e) {
             analysisStatuses.remove(analysisId);
             return ResponseEntity.status(429).build();
@@ -278,10 +325,11 @@ class SkateTricksController {
         return ResponseEntity.accepted().body(new AnalysisResponse(analysisId, "pending"));
     }
 
-    private void processAnalysis(String analysisId, String sessionId, byte[] videoData, String outputKey) {
+    private void processAnalysis(
+            final String ownerId, String analysisId, String sessionId, byte[] videoData, String outputKey) {
         final var scope = observability.start("controller.analysis");
         try {
-            analysisStatuses.put(analysisId, new AnalysisStatus("processing", null, null));
+            analysisStatuses.put(analysisId, new AnalysisStatus(ownerId, "processing", null, null));
             log.info(
                     "event=analysis_started analysisId={} sessionId={} mode={} outputKey={}",
                     analysisId,
@@ -291,7 +339,12 @@ class SkateTricksController {
             TrickAnalysisResult result = videoData != null
                     ? skateTricksService.analyzeConvertedVideo(sessionId, videoData)
                     : skateTricksService.analyzeConvertedVideo(sessionId, outputKey);
-            analysisStatuses.put(analysisId, new AnalysisStatus("complete", result, null));
+            if (Objects.nonNull(result.attemptId())) {
+                attemptOwners.put(result.attemptId(), ownerId);
+                cleanupExecutor.schedule(
+                        () -> attemptOwners.remove(result.attemptId()), STATUS_TTL_MINUTES, TimeUnit.MINUTES);
+            }
+            analysisStatuses.put(analysisId, new AnalysisStatus(ownerId, "complete", result, null));
             observability.incrementStage(
                     "analysis", "success", "trick", result.trick().name());
             observability.success(scope, "mode", videoData != null ? "memory" : "cdn");
@@ -310,33 +363,27 @@ class SkateTricksController {
                     sessionId,
                     outputKey,
                     e);
-            analysisStatuses.put(analysisId, new AnalysisStatus("error", null, e.getMessage()));
+            analysisStatuses.put(analysisId, new AnalysisStatus(ownerId, "error", null, "Video analysis failed."));
             scheduleAnalysisStatusCleanup(analysisId);
             observability.incrementStage("analysis", "failure");
             observability.failure(scope, e, "mode", videoData != null ? "memory" : "cdn");
         }
     }
 
-    private AnalysisSource resolveAnalysisSource(final AnalyzeRequest request) {
-        if (!isBlank(request.videoId())) {
-            final var conversionStatus = conversionStatuses.get(request.videoId());
-            if (conversionStatus == null) {
-                return null;
-            }
-            final var videoData = convertedVideos.get(request.videoId());
-            final var outputKey = firstNonBlank(
-                    request.outputKey(), conversionStatus.outputKey(), deriveOutputKey(request.videoUrl()));
-            if (videoData == null && !isValidOutputKey(outputKey)) {
-                return null;
-            }
-            return new AnalysisSource(videoData, isValidOutputKey(outputKey) ? outputKey : null);
-        }
-
-        final var outputKey = firstNonBlank(request.outputKey(), deriveOutputKey(request.videoUrl()));
-        if (!isValidOutputKey(outputKey)) {
+    private AnalysisSource resolveAnalysisSource(final AnalyzeRequest request, final String ownerId) {
+        if (isBlank(request.videoId())) {
             return null;
         }
-        return new AnalysisSource(null, outputKey);
+        final var conversionStatus = conversionStatuses.get(request.videoId());
+        if (Objects.isNull(conversionStatus) || !Objects.equals(conversionStatus.ownerId(), ownerId)) {
+            return null;
+        }
+        final var videoData = convertedVideos.get(request.videoId());
+        final var outputKey = conversionStatus.outputKey();
+        if (Objects.isNull(videoData) && !isValidOutputKey(outputKey)) {
+            return null;
+        }
+        return new AnalysisSource(videoData, isValidOutputKey(outputKey) ? outputKey : null);
     }
 
     private boolean isValidOutputKey(final String outputKey) {
@@ -346,31 +393,6 @@ class SkateTricksController {
         final var normalizedPrefix = outputPrefix.endsWith("/") ? outputPrefix : outputPrefix + "/";
         return outputKey.startsWith(normalizedPrefix)
                 && outputKey.toLowerCase(java.util.Locale.ROOT).endsWith(".mp4");
-    }
-
-    private static String firstNonBlank(String... values) {
-        for (String value : values) {
-            if (!isBlank(value)) {
-                return value;
-            }
-        }
-        return null;
-    }
-
-    private static String deriveOutputKey(String videoUrl) {
-        if (isBlank(videoUrl)) {
-            return null;
-        }
-        try {
-            URI uri = URI.create(videoUrl);
-            String path = uri.getPath();
-            if (isBlank(path) || "/".equals(path)) {
-                return null;
-            }
-            return path.startsWith("/") ? path.substring(1) : path;
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
     }
 
     private static String buildConversionErrorMessage(Exception e) {
@@ -404,9 +426,14 @@ class SkateTricksController {
     }
 
     @GetMapping("/skatetricks/analyze/{analysisId}/status")
-    public ResponseEntity<AnalysisStatusResponse> getAnalysisStatus(@PathVariable String analysisId) {
-        AnalysisStatus status = analysisStatuses.get(analysisId);
-        if (status == null) {
+    public ResponseEntity<AnalysisStatusResponse> getAnalysisStatus(
+            @PathVariable final String analysisId, final Principal principal) {
+        final var ownerId = requireOwnerId(principal);
+        if (Objects.isNull(ownerId)) {
+            return ResponseEntity.status(401).build();
+        }
+        final var status = analysisStatuses.get(analysisId);
+        if (Objects.isNull(status) || !Objects.equals(status.ownerId(), ownerId)) {
             return ResponseEntity.notFound().build();
         }
         return ResponseEntity.ok(new AnalysisStatusResponse(status.status(), status.result(), status.error()));
@@ -414,14 +441,26 @@ class SkateTricksController {
 
     @PostMapping("/skatetricks/attempts/{id}/verify")
     public ResponseEntity<?> verifyAttempt(
-            @PathVariable Long id, @RequestBody(required = false) VerifyRequest request) {
+            @PathVariable final Long id,
+            @RequestBody(required = false) final VerifyRequest request,
+            final Principal principal) {
+        final var ownerId = requireOwnerId(principal);
+        if (Objects.isNull(ownerId)) {
+            return ResponseEntity.status(401).build();
+        }
+        final var recordedOwner = attemptOwners.get(id);
+        if (Objects.nonNull(recordedOwner) && !Objects.equals(recordedOwner, ownerId)) {
+            return ResponseEntity.status(403).body(Map.of("error", "Not authorized to verify this attempt"));
+        }
         try {
-            String corrected = request != null ? request.correctedTrickName() : null;
+            final var corrected = Objects.nonNull(request) ? request.correctedTrickName() : null;
             skateTricksService.verifyAttempt(id, corrected);
             return ResponseEntity.ok().build();
-        } catch (Exception e) {
+        } catch (final IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (final Exception e) {
             log.error("Failed to verify attempt {}", id, e);
-            return ResponseEntity.status(500).body(Map.of("error", "Failed to verify: " + e.getMessage()));
+            return ResponseEntity.status(500).body(Map.of("error", "Failed to verify attempt"));
         }
     }
 
@@ -435,16 +474,17 @@ class SkateTricksController {
 
     record ConvertResponse(String videoId, long size, String status) {}
 
-    record UploadReservation(String inputKey, String filename, long size) {}
+    record UploadReservation(String ownerId, String inputKey, String filename, long size) {}
 
-    record ConversionStatus(String status, int progress, Long size, String error, String videoUrl, String outputKey) {}
+    record ConversionStatus(
+            String ownerId, String status, int progress, Long size, String error, String videoUrl, String outputKey) {}
 
     record ConversionStatusUpdate(
             String videoId, String status, int progress, Long size, String videoUrl, String outputKey, String error) {}
 
     record AnalysisResponse(String analysisId, String status) {}
 
-    record AnalysisStatus(String status, TrickAnalysisResult result, String error) {}
+    record AnalysisStatus(String ownerId, String status, TrickAnalysisResult result, String error) {}
 
     record AnalysisStatusResponse(String status, TrickAnalysisResult result, String error) {}
 
@@ -457,6 +497,13 @@ class SkateTricksController {
         conversionExecutor.shutdown();
         analysisExecutor.shutdown();
         cleanupExecutor.shutdown();
+    }
+
+    private static String requireOwnerId(final Principal principal) {
+        if (Objects.isNull(principal) || isBlank(principal.getName())) {
+            return null;
+        }
+        return principal.getName();
     }
 
     private static boolean isBlank(String value) {

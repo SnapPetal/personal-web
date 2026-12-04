@@ -1,6 +1,7 @@
 package biz.thonbecker.personal.skatetricks.domain;
 
 import biz.thonbecker.personal.skatetricks.api.SupportedTrick;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -16,19 +17,23 @@ public final class TrickCatalog {
     }
 
     public static SupportedTrick fromName(String name) {
+        return parseExact(name).orElse(SupportedTrick.UNKNOWN);
+    }
+
+    public static Optional<SupportedTrick> parseExact(final String name) {
         if (name == null || name.isBlank()) {
-            return SupportedTrick.UNKNOWN;
+            return Optional.empty();
         }
-        String normalized = name.trim().toUpperCase().replace(" ", "_").replace("-", "_");
+        final var normalized = name.trim().toUpperCase().replace(" ", "_").replace("-", "_");
         try {
-            return SupportedTrick.valueOf(normalized);
-        } catch (IllegalArgumentException e) {
-            for (SupportedTrick trick : SupportedTrick.values()) {
+            return Optional.of(SupportedTrick.valueOf(normalized));
+        } catch (final IllegalArgumentException e) {
+            for (final var trick : SupportedTrick.values()) {
                 if (trick.getDisplayName().equalsIgnoreCase(name.trim())) {
-                    return trick;
+                    return Optional.of(trick);
                 }
             }
-            return SupportedTrick.UNKNOWN;
+            return Optional.empty();
         }
     }
 }

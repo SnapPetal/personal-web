@@ -12,6 +12,11 @@ class LoginDestinationRegistryTest {
     }
 
     @Test
+    void acceptsSkatetricksAsAnApplicationLoginDestination() {
+        assertThat(LoginDestinationRegistry.findPath("/skatetricks")).contains("/skatetricks");
+    }
+
+    @Test
     void rejectsPathsOutsideTheApplicationLoginDestinations() {
         assertThat(LoginDestinationRegistry.findPath("https://github.com/SnapPetal/budget"))
                 .isEmpty();

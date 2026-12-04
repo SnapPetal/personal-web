@@ -13,7 +13,9 @@ class TriviaWebSocketAuthenticationInterceptor implements ChannelInterceptor {
     public Message<?> preSend(final Message<?> message, final MessageChannel channel) {
         final var accessor = SimpMessageHeaderAccessor.wrap(message);
         final var destination = accessor.getDestination();
-        if (destination != null && destination.startsWith("/app/quiz/") && accessor.getUser() == null) {
+        if (destination != null
+                && (destination.startsWith("/app/quiz/") || destination.startsWith("/topic/quiz/"))
+                && accessor.getUser() == null) {
             return null;
         }
         return message;

@@ -1,7 +1,11 @@
 package biz.thonbecker.personal.trivia.domain;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -14,6 +18,7 @@ public class Quiz {
     private final int timePerQuestionInSeconds;
     private final QuizDifficulty difficulty;
     private final List<Player> players = new ArrayList<>();
+    private final Map<Long, Set<String>> answeredByQuestion = new HashMap<>();
     private QuizStatus status = QuizStatus.CREATED;
     private int currentQuestionIndex = -1;
     private String creatorId; // ID of the player who created the quiz
@@ -32,6 +37,10 @@ public class Quiz {
             return questions.get(currentQuestionIndex);
         }
         return null;
+    }
+
+    public synchronized boolean recordAnswer(final Long questionId, final String playerId) {
+        return answeredByQuestion.computeIfAbsent(questionId, ignored -> new HashSet<>()).add(playerId);
     }
 
     public void nextQuestion() {

@@ -8,11 +8,13 @@ import biz.thonbecker.personal.landscape.api.WaterRequirement;
 import biz.thonbecker.personal.landscape.platform.LandscapeService;
 import biz.thonbecker.personal.landscape.platform.service.PlantImageProxyService;
 import biz.thonbecker.personal.landscape.platform.web.model.AddPlantRequest;
+import biz.thonbecker.personal.shared.api.FixedWindowRateLimiter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
@@ -38,9 +40,16 @@ import org.springframework.web.server.ResponseStatusException;
 public class LandscapeController {
 
     private static final long MAX_PLAN_IMAGE_BYTES = 10L * 1024 * 1024;
+    private static final int MAX_PLANS_PER_WINDOW = 5;
+    private static final int MAX_SEASONAL_ANALYSES_PER_WINDOW = 3;
+    private static final Duration AI_RATE_LIMIT_WINDOW = Duration.ofMinutes(10);
 
     private final LandscapeService landscapeService;
     private final PlantImageProxyService plantImageProxyService;
+    private final FixedWindowRateLimiter planCreationRateLimiter =
+            new FixedWindowRateLimiter(MAX_PLANS_PER_WINDOW, AI_RATE_LIMIT_WINDOW);
+    private final FixedWindowRateLimiter seasonalAnalysisRateLimiter =
+            new FixedWindowRateLimiter(MAX_SEASONAL_ANALYSES_PER_WINDOW, AI_RATE_LIMIT_WINDOW);
 
     /**
      * Main landscape planner page.
@@ -103,6 +112,9 @@ public class LandscapeController {
                 return ResponseEntity.badRequest().build();
             }
             final var userId = requireOwnerId(request);
+            if (planCreationRateLimiter.isLimited(userId)) {
+                return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+            }
 
             log.info("Creating landscape plan for user: {}, zone: {}", userId, hardinessZone);
 
@@ -362,13 +374,16 @@ public class LandscapeController {
      * @param planId Plan identifier
      * @return Seasonal analysis with descriptions for each season
      */
-    @GetMapping("/plans/{planId}/seasons")
+    @PostMapping("/plans/{planId}/seasons")
     @ResponseBody
     public ResponseEntity<SeasonalAnalysis> getSeasonalAnalysis(
             @PathVariable final Long planId, final HttpServletRequest request, final HttpServletResponse response) {
         try {
             log.info("Generating seasonal analysis for plan {}", planId);
             final var ownerId = requireOwnerId(request);
+            if (seasonalAnalysisRateLimiter.isLimited(ownerId)) {
+                return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+            }
             final var analysis = landscapeService.getSeasonalAnalysis(planId, ownerId);
             return ResponseEntity.ok(analysis);
         } catch (final Exception e) {

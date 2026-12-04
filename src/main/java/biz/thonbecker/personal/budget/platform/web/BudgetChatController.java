@@ -4,10 +4,13 @@ import biz.thonbecker.personal.budget.platform.BudgetChatService;
 import biz.thonbecker.personal.budget.platform.BudgetChatService.ConversationMessage;
 import biz.thonbecker.personal.budget.platform.document.BudgetDocumentException;
 import biz.thonbecker.personal.budget.platform.document.BudgetDocumentExtractor;
+import biz.thonbecker.personal.shared.api.FixedWindowRateLimiter;
+import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -24,13 +27,25 @@ import org.springframework.web.multipart.MultipartFile;
 class BudgetChatController {
 
     private static final int MAX_MESSAGE_CHARACTERS = 2_000;
+    private static final int MAX_REQUESTS_PER_WINDOW = 20;
+    private static final Duration RATE_LIMIT_WINDOW = Duration.ofMinutes(5);
 
     private final BudgetChatService chatService;
     private final BudgetDocumentExtractor documentExtractor;
+    private final FixedWindowRateLimiter rateLimiter;
 
+    @Autowired
     BudgetChatController(final BudgetChatService chatService, final BudgetDocumentExtractor documentExtractor) {
+        this(chatService, documentExtractor, new FixedWindowRateLimiter(MAX_REQUESTS_PER_WINDOW, RATE_LIMIT_WINDOW));
+    }
+
+    BudgetChatController(
+            final BudgetChatService chatService,
+            final BudgetDocumentExtractor documentExtractor,
+            final FixedWindowRateLimiter rateLimiter) {
         this.chatService = chatService;
         this.documentExtractor = documentExtractor;
+        this.rateLimiter = rateLimiter;
     }
 
     @PostMapping(value = "/budget/chat", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -46,6 +61,9 @@ class BudgetChatController {
         final var parsedConversationId = parseConversationId(conversationId);
         if (parsedConversationId == null) {
             return error(400, "Start a new conversation and try again.");
+        }
+        if (rateLimiter.isLimited(authentication.getName())) {
+            return error(429, "Too many requests. Please wait a few minutes and try again.");
         }
 
         try {

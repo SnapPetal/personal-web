@@ -40,4 +40,14 @@ class AwsMediaConvertVideoTranscoderTest {
         assertThat(transcoder.isValidOutputKey("skatetricks/output/job-1/file.html"))
                 .isFalse();
     }
+
+    @Test
+    void validatesMp4FtypMagicHeader() {
+        final var validMp4 = new byte[] {0x00, 0x00, 0x00, 0x18, 'f', 't', 'y', 'p', 'i', 's', 'o', 'm'};
+        final var htmlPayload = "<html><body>bad</body></html>".getBytes();
+
+        assertThat(AwsMediaConvertVideoTranscoder.isValidMp4Header(validMp4)).isTrue();
+        assertThat(AwsMediaConvertVideoTranscoder.isValidMp4Header(htmlPayload)).isFalse();
+        assertThat(AwsMediaConvertVideoTranscoder.isValidMp4Header(new byte[] {1, 2, 3})).isFalse();
+    }
 }

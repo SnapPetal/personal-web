@@ -12,6 +12,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import biz.thonbecker.personal.budget.platform.BudgetChatService;
 import biz.thonbecker.personal.budget.platform.document.BudgetDocumentExtractor;
+import biz.thonbecker.personal.shared.api.FixedWindowRateLimiter;
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -104,5 +106,29 @@ class BudgetChatControllerTest {
 
         verify(chatService).conversation("user-42", conversationId);
         verify(chatService).clearConversation("user-42", conversationId);
+    }
+
+    @Test
+    void returnsTooManyRequestsWhenUserExceedsRateLimit() throws Exception {
+        final var limitedController = new BudgetChatController(
+                chatService, documentExtractor, new FixedWindowRateLimiter(1, Duration.ofMinutes(5)));
+        final var limitedMvc = MockMvcBuilders.standaloneSetup(limitedController).build();
+        final var conversationId = UUID.fromString("6a7ef17c-3a4b-4d30-9d87-c632ee243596");
+        when(documentExtractor.extract(any())).thenReturn(List.of());
+        when(chatService.answer(eq("user-42"), eq(conversationId), eq("First question"), eq(List.of())))
+                .thenReturn("First answer");
+
+        limitedMvc.perform(multipart("/budget/chat")
+                        .param("message", "First question")
+                        .param("conversationId", conversationId.toString())
+                        .principal(authentication))
+                .andExpect(status().isOk());
+
+        limitedMvc.perform(multipart("/budget/chat")
+                        .param("message", "Second question")
+                        .param("conversationId", conversationId.toString())
+                        .principal(authentication))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.error").exists());
     }
 }

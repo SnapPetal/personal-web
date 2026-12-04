@@ -20,6 +20,15 @@ class TriviaWebSocketAuthenticationInterceptorTest {
     }
 
     @Test
+    void rejectsUnauthenticatedQuizTopicSubscription() {
+        final var accessor = SimpMessageHeaderAccessor.create();
+        accessor.setDestination("/topic/quiz/state/42");
+        final var message = MessageBuilder.createMessage("{}", accessor.getMessageHeaders());
+
+        assertThat(interceptor.preSend(message, messageChannel())).isNull();
+    }
+
+    @Test
     void acceptsAuthenticatedQuizCommand() {
         final var message = quizMessage(new UsernamePasswordAuthenticationToken("user-1", null));
 
