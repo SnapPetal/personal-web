@@ -13,7 +13,7 @@
   <version>1.0.0</version>
 
   <properties>
-    <alpinejs.version>3.17.5</alpinejs.version>
+    <alpinejs.version>3.17.6</alpinejs.version>
     <bootstrap-icons.version>1.13.2</bootstrap-icons.version>
     <bootstrap.version>5.3.8</bootstrap.version>
     <caffeine.version>3.3.1</caffeine.version>
@@ -25,7 +25,7 @@
     <lombok.version>1.18.48</lombok.version>
     <maven.compiler.release>25</maven.compiler.release>
     <pdfbox.version>3.0.8</pdfbox.version>
-    <playwright.version>1.65.1</playwright.version>
+    <playwright.version>1.65.2</playwright.version>
     <plyr.version>3.8.5</plyr.version>
     <shedlock.version>7.12.0</shedlock.version>
     <sockjs-client.version>1.5.1</sockjs-client.version>
@@ -60,7 +60,7 @@
       <dependency>
         <groupId>software.amazon.awssdk</groupId>
         <artifactId>bom</artifactId>
-        <version>2.59.10</version>
+        <version>2.59.16</version>
         <type>pom</type>
         <scope>import</scope>
       </dependency>
@@ -120,7 +120,7 @@
     <dependency>
       <groupId>org.mnode.ical4j</groupId>
       <artifactId>ical4j</artifactId>
-      <version>4.4.0</version>
+      <version>4.5.0</version>
     </dependency>
     <dependency>
       <groupId>org.springframework.ai</groupId>
