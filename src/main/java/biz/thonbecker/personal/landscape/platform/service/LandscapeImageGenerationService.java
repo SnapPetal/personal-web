@@ -5,7 +5,6 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.util.Base64;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import javax.imageio.ImageIO;
 import lombok.extern.slf4j.Slf4j;
@@ -15,31 +14,35 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.core.SdkBytes;
 import software.amazon.awssdk.services.bedrockruntime.BedrockRuntimeClient;
-import software.amazon.awssdk.services.bedrockruntime.model.InvokeModelRequest;
-import tools.jackson.databind.ObjectMapper;
+import software.amazon.awssdk.services.bedrockruntime.model.ContentBlock;
+import software.amazon.awssdk.services.bedrockruntime.model.ConversationRole;
+import software.amazon.awssdk.services.bedrockruntime.model.ConverseRequest;
+import software.amazon.awssdk.services.bedrockruntime.model.ImageBlock;
+import software.amazon.awssdk.services.bedrockruntime.model.ImageFormat;
+import software.amazon.awssdk.services.bedrockruntime.model.ImageSource;
+import software.amazon.awssdk.services.bedrockruntime.model.InferenceConfiguration;
+import software.amazon.awssdk.services.bedrockruntime.model.Message;
+import software.amazon.awssdk.services.bedrockruntime.model.StopReason;
 
 /**
- * Service for generating landscape images using Stable Image Control Structure via AWS Bedrock.
+ * Service for generating seasonal landscape images using Amazon Nova 2 Omni via the AWS Bedrock Converse API.
  */
 @Service
 @Slf4j
 public class LandscapeImageGenerationService {
 
-    private static final String DEFAULT_MODEL_ID = "us.stability.stable-image-control-structure-v1:0";
+    private static final String DEFAULT_MODEL_ID = "us.amazon.nova-2-omni-v1:0";
     private static final int MAX_PIXELS = 4_194_304;
-    private static final double CONTROL_STRENGTH = 0.55;
+    private static final int MAX_TOKENS = 4096;
 
     private final BedrockRuntimeClient bedrockRuntimeClient;
-    private final ObjectMapper objectMapper;
     private final String modelId;
 
     @Autowired
     public LandscapeImageGenerationService(
             @Nullable final BedrockRuntimeClient bedrockRuntimeClient,
-            final ObjectMapper objectMapper,
             @Value("${landscape.image-generation.model:" + DEFAULT_MODEL_ID + "}") final String modelId) {
         this.bedrockRuntimeClient = bedrockRuntimeClient;
-        this.objectMapper = objectMapper;
         this.modelId = modelId;
     }
 
@@ -49,7 +52,7 @@ public class LandscapeImageGenerationService {
      * @param landscapeImageData Original landscape image bytes
      * @param season Season name (Spring, Summer, Fall, Winter)
      * @param placements Plant placement instructions with normalized image coordinates
-     * @return Base64-encoded generated image, or null if generation fails
+     * @return Base64-encoded generated PNG image, or null if generation fails
      */
     public String generateSeasonalImage(
             final byte[] landscapeImageData, final String season, final List<PlantPlacementPrompt> placements) {
@@ -62,65 +65,63 @@ public class LandscapeImageGenerationService {
                 return null;
             }
 
-            log.info("Generating {} landscape image with Stable Image Control Structure", season);
+            log.info("Generating {} landscape image with Amazon Nova 2 Omni ({})", season, modelId);
 
             final var resizedData = resizeIfNeeded(landscapeImageData);
-            final var base64Image = Base64.getEncoder().encodeToString(resizedData);
+            final var imageFormat = detectImageFormat(resizedData);
             final var prompt = buildSeasonalEditPrompt(season, placements);
 
-            final var requestBody = Map.of(
-                    "prompt",
-                    prompt,
-                    "image",
-                    base64Image,
-                    "control_strength",
-                    CONTROL_STRENGTH,
-                    "output_format",
-                    "png");
-
-            final var jsonBody = objectMapper.writeValueAsString(requestBody);
-
-            final var request = InvokeModelRequest.builder()
-                    .modelId(modelId)
-                    .contentType("application/json")
-                    .accept("application/json")
-                    .body(SdkBytes.fromUtf8String(jsonBody))
+            final var imageBlock = ContentBlock.fromImage(ImageBlock.builder()
+                    .format(imageFormat)
+                    .source(ImageSource.fromBytes(SdkBytes.fromByteArray(resizedData)))
+                    .build());
+            final var textBlock = ContentBlock.fromText(prompt);
+            final var userMessage = Message.builder()
+                    .role(ConversationRole.USER)
+                    .content(imageBlock, textBlock)
                     .build();
 
-            final var response = bedrockRuntimeClient.invokeModel(request);
-            final var responseJson = response.body().asUtf8String();
+            final var request = ConverseRequest.builder()
+                    .modelId(modelId)
+                    .messages(userMessage)
+                    .inferenceConfig(InferenceConfiguration.builder()
+                            .maxTokens(MAX_TOKENS)
+                            .build())
+                    .build();
 
-            final var rootNode = objectMapper.readTree(responseJson);
-
-            if (rootNode.has("error")) {
-                log.warn(
-                        "Stable Image Control Structure returned error for {} image: {}",
-                        season,
-                        rootNode.get("error").asString());
+            final var response = bedrockRuntimeClient.converse(request);
+            if (Objects.isNull(response)) {
+                log.warn("Amazon Nova 2 Omni returned null response for {}", season);
                 return null;
             }
 
-            final var finishReasons = rootNode.path("finish_reasons");
-            if (finishReasons.isArray()
-                    && !finishReasons.isEmpty()
-                    && !finishReasons.get(0).isNull()) {
-                log.warn(
-                        "Stable Image Control Structure did not finish {} image: {}",
-                        season,
-                        finishReasons.get(0).asString());
+            final var stopReason = response.stopReason();
+            if (StopReason.CONTENT_FILTERED.equals(stopReason) || StopReason.GUARDRAIL_INTERVENED.equals(stopReason)) {
+                log.warn("Amazon Nova 2 Omni stopped {} image generation: {}", season, stopReason);
                 return null;
             }
 
-            final var images = rootNode.path("images");
-            if (images.isArray() && !images.isEmpty()) {
-                final var generatedImage = images.get(0).asString();
-                if (Objects.nonNull(generatedImage) && !generatedImage.isBlank()) {
-                    log.info("Successfully generated {} landscape image", season);
-                    return generatedImage;
+            if (Objects.isNull(response.output())
+                    || Objects.isNull(response.output().message())) {
+                log.warn("Amazon Nova 2 Omni returned no output message for {}", season);
+                return null;
+            }
+
+            for (final var block : response.output().message().content()) {
+                final var generatedImage = block.image();
+                if (Objects.nonNull(generatedImage)
+                        && Objects.nonNull(generatedImage.source())
+                        && Objects.nonNull(generatedImage.source().bytes())) {
+                    final var generatedBytes = generatedImage.source().bytes().asByteArray();
+                    if (generatedBytes.length > 0) {
+                        final var pngBytes = toPngBytes(generatedBytes, generatedImage.format());
+                        log.info("Successfully generated {} landscape image", season);
+                        return Base64.getEncoder().encodeToString(pngBytes);
+                    }
                 }
             }
 
-            log.warn("Stable Image Control Structure returned no base64 image for {}", season);
+            log.warn("Amazon Nova 2 Omni returned no image content block for {}", season);
             return null;
 
         } catch (final Exception e) {
@@ -149,7 +150,7 @@ public class LandscapeImageGenerationService {
             final var newHeight = (int) (original.getHeight() * scaleFactor);
 
             log.info(
-                    "Resizing image from {}x{} ({} pixels) to {}x{} for Stable Image Control Structure",
+                    "Resizing image from {}x{} ({} pixels) to {}x{} for Amazon Nova 2 Omni",
                     original.getWidth(),
                     original.getHeight(),
                     pixels,
@@ -168,6 +169,64 @@ public class LandscapeImageGenerationService {
         } catch (final Exception e) {
             log.warn("Failed to resize image, sending original: {}", e.getMessage());
             return imageData;
+        }
+    }
+
+    private ImageFormat detectImageFormat(final byte[] imageData) {
+        if (Objects.nonNull(imageData)) {
+            if (imageData.length >= 4
+                    && imageData[0] == (byte) 0x89
+                    && imageData[1] == 0x50
+                    && imageData[2] == 0x4E
+                    && imageData[3] == 0x47) {
+                return ImageFormat.PNG;
+            }
+            if (imageData.length >= 3
+                    && imageData[0] == (byte) 0xFF
+                    && imageData[1] == (byte) 0xD8
+                    && imageData[2] == (byte) 0xFF) {
+                return ImageFormat.JPEG;
+            }
+            if (imageData.length >= 4
+                    && imageData[0] == 0x47
+                    && imageData[1] == 0x49
+                    && imageData[2] == 0x46
+                    && imageData[3] == 0x38) {
+                return ImageFormat.GIF;
+            }
+            if (imageData.length >= 12
+                    && imageData[0] == 0x52
+                    && imageData[1] == 0x49
+                    && imageData[2] == 0x46
+                    && imageData[3] == 0x46
+                    && imageData[8] == 0x57
+                    && imageData[9] == 0x45
+                    && imageData[10] == 0x42
+                    && imageData[11] == 0x50) {
+                return ImageFormat.WEBP;
+            }
+        }
+        return ImageFormat.JPEG;
+    }
+
+    private byte[] toPngBytes(final byte[] imageBytes, @Nullable final ImageFormat format) {
+        if (Objects.isNull(format) || ImageFormat.PNG.equals(format)) {
+            return imageBytes;
+        }
+        try {
+            final var image = ImageIO.read(new ByteArrayInputStream(imageBytes));
+            if (Objects.isNull(image)) {
+                return imageBytes;
+            }
+            final var baos = new ByteArrayOutputStream();
+            ImageIO.write(image, "png", baos);
+            return baos.toByteArray();
+        } catch (final Exception e) {
+            log.warn(
+                    "Failed to convert generated {} image to PNG, returning original bytes: {}",
+                    format,
+                    e.getMessage());
+            return imageBytes;
         }
     }
 
@@ -206,7 +265,7 @@ public class LandscapeImageGenerationService {
                 planted in the ground of the house/yard: visible trunk or stems, complete canopy/top growth, natural
                 root contact, realistic scale, perspective, shadows, occlusion, and lighting. Do not render thumbnails,
                 icons, stickers, circular plant photos, floating cutouts, labels, map pins, diagram markers, text, or
-                UI elements.
+                UI elements. Return only the edited seasonal landscape image.
                 """.formatted(season, plantInstructions, seasonalStyle(season));
     }
 

@@ -98,14 +98,14 @@ PERSONAL_CF_ACCESS_ADMIN_EMAIL
 
 ### Stack
 
-|     Layer     |                                                           Technologies                                                           |
-|---------------|----------------------------------------------------------------------------------------------------------------------------------|
-| **Backend**   | Spring Boot 4, Spring Modulith, Spring AI, Spring Security                                                                       |
-| **AI/ML**     | Spring AI with AWS Bedrock (Claude Haiku 5.5 chat/vision, Titan embeddings v2, Stable Image Control Structure); DJL PyTorch YOLO |
-| **Database**  | PostgreSQL 18, Liquibase migrations, Caffeine cache                                                                              |
-| **Frontend**  | Thymeleaf, HTMX, Alpine.js, Bootstrap 5, Fabric.js, Godot HTML5, WebJars                                                         |
-| **Real-time** | STOMP over SockJS (trivia, skatetricks); raw WebSocket (Godot tank game)                                                         |
-| **AWS**       | Bedrock, S3, S3 Vectors, SES, CloudFront, Polly, Lightsail                                                                       |
+|     Layer     |                                                     Technologies                                                     |
+|---------------|----------------------------------------------------------------------------------------------------------------------|
+| **Backend**   | Spring Boot 4, Spring Modulith, Spring AI, Spring Security                                                           |
+| **AI/ML**     | Spring AI with AWS Bedrock (Claude Haiku 5.5 chat/vision, Titan embeddings v2, Amazon Nova 2 Omni); DJL PyTorch YOLO |
+| **Database**  | PostgreSQL 18, Liquibase migrations, Caffeine cache                                                                  |
+| **Frontend**  | Thymeleaf, HTMX, Alpine.js, Bootstrap 5, Fabric.js, Godot HTML5, WebJars                                             |
+| **Real-time** | STOMP over SockJS (trivia, skatetricks); raw WebSocket (Godot tank game)                                             |
+| **AWS**       | Bedrock, S3, S3 Vectors, SES, CloudFront, Polly, Lightsail                                                           |
 
 Frontend interaction ownership and migration guidance: [docs/frontend-ui-architecture.md](docs/frontend-ui-architecture.md)
 

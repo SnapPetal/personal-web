@@ -173,7 +173,7 @@ landscape:
     cdn-domain: https://cdn.thonbecker.com
     folder-prefix: landscape-plans/
   image-generation:
-    model: ${PERSONAL_BEDROCK_IMAGE_MODEL:us.stability.stable-image-control-structure-v1:0}
+    model: ${PERSONAL_BEDROCK_IMAGE_MODEL:us.amazon.nova-2-omni-v1:0}
 
 # Public booking assistant. Uses the same AWS credentials as the other Bedrock features.
 # PERSONAL_BEDROCK_BOOKING_CHAT_MODEL overrides the low-latency default.
