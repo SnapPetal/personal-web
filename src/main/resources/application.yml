@@ -125,6 +125,7 @@ bible:
   verse:
     api:
       url: https://bibleverse.thonbecker.com/
+    preferred-version: BSB
     cache:
       duration: 24
 

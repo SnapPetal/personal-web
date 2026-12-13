@@ -29,7 +29,7 @@ import org.junit.jupiter.api.Test;
 class StaticSiteBrowserTest {
 
     private static final String VERSE_FRAGMENT = "<p class=\"verse-text\">In the beginning was the Word. (John 1:1)</p>"
-            + "<p class=\"verse-reference\">CSB</p>"
+            + "<p class=\"verse-reference\">BSB</p>"
             + "<button class=\"verse-toggle\" type=\"button\" "
             + "data-english=\"In the beginning was the Word. (John 1:1)\" "
             + "data-greek=\"Ἐν ἀρχῇ ἦν ὁ λόγος. (John 1:1)\">Show Greek</button>";
