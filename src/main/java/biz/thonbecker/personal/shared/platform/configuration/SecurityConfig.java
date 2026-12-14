@@ -1,6 +1,5 @@
 package biz.thonbecker.personal.shared.platform.configuration;
 
-import biz.thonbecker.personal.shared.api.CorsOriginProperties;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;

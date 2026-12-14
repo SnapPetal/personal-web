@@ -1,10 +1,10 @@
 package biz.thonbecker.personal.landscape.platform.web;
 
-import biz.thonbecker.personal.landscape.api.HardinessZone;
-import biz.thonbecker.personal.landscape.api.LandscapePlan;
-import biz.thonbecker.personal.landscape.api.LightRequirement;
-import biz.thonbecker.personal.landscape.api.SeasonalAnalysis;
-import biz.thonbecker.personal.landscape.api.WaterRequirement;
+import biz.thonbecker.personal.landscape.domain.HardinessZone;
+import biz.thonbecker.personal.landscape.domain.LandscapePlan;
+import biz.thonbecker.personal.landscape.domain.LightRequirement;
+import biz.thonbecker.personal.landscape.domain.SeasonalAnalysis;
+import biz.thonbecker.personal.landscape.domain.WaterRequirement;
 import biz.thonbecker.personal.landscape.platform.LandscapeService;
 import biz.thonbecker.personal.landscape.platform.service.PlantImageProxyService;
 import biz.thonbecker.personal.landscape.platform.web.model.AddPlantRequest;

@@ -1,5 +1,8 @@
 package biz.thonbecker.personal.foosball.platform.tournament.algorithm;
 
+import biz.thonbecker.personal.foosball.domain.BracketType;
+import biz.thonbecker.personal.foosball.domain.MatchStatus;
+import biz.thonbecker.personal.foosball.domain.TournamentType;
 import biz.thonbecker.personal.foosball.platform.persistence.Tournament;
 import biz.thonbecker.personal.foosball.platform.persistence.TournamentMatch;
 import biz.thonbecker.personal.foosball.platform.persistence.TournamentRegistration;
@@ -71,7 +74,7 @@ public class DoubleEliminationAlgorithm implements TournamentAlgorithm {
 
             for (var matchNum = 1; matchNum <= matchesInRound; matchNum++) {
                 final var match = new TournamentMatch(tournament, round, matchNum);
-                match.setBracketType(TournamentMatch.BracketType.MAIN);
+                match.setBracketType(BracketType.MAIN);
                 matches.add(match);
             }
         }
@@ -96,7 +99,7 @@ public class DoubleEliminationAlgorithm implements TournamentAlgorithm {
 
             for (var matchNum = 1; matchNum <= matchesInRound; matchNum++) {
                 final var match = new TournamentMatch(tournament, round, matchNum);
-                match.setBracketType(TournamentMatch.BracketType.LOSERS);
+                match.setBracketType(BracketType.LOSERS);
                 matches.add(match);
             }
         }
@@ -133,7 +136,7 @@ public class DoubleEliminationAlgorithm implements TournamentAlgorithm {
 
         // Grand Finals (single match)
         final var grandFinals = new TournamentMatch(tournament, winnersBracketRounds + 1, 1);
-        grandFinals.setBracketType(TournamentMatch.BracketType.MAIN);
+        grandFinals.setBracketType(BracketType.MAIN);
         matches.add(grandFinals);
 
         return matches;
@@ -297,7 +300,7 @@ public class DoubleEliminationAlgorithm implements TournamentAlgorithm {
 
     private void advanceBye(TournamentMatch byeMatch, TournamentRegistration byeWinner) {
         byeMatch.setWinner(byeWinner);
-        byeMatch.setStatus(TournamentMatch.MatchStatus.WALKOVER);
+        byeMatch.setStatus(MatchStatus.WALKOVER);
 
         TournamentMatch nextMatch = byeMatch.getNextMatch();
         if (nextMatch != null) {
@@ -334,7 +337,7 @@ public class DoubleEliminationAlgorithm implements TournamentAlgorithm {
         }
 
         // Drop loser to loser's bracket (if this is winner's bracket)
-        if (completedMatch.getBracketType() == TournamentMatch.BracketType.MAIN && loser != null) {
+        if (completedMatch.getBracketType() == BracketType.MAIN && loser != null) {
             final var loserMatch = completedMatch.getConsolationMatch();
             if (loserMatch != null) {
                 if (loserMatch.getTeam1() == null) {
@@ -368,7 +371,7 @@ public class DoubleEliminationAlgorithm implements TournamentAlgorithm {
 
         // Find the grand finals (highest round in MAIN bracket)
         final var grandFinals = matches.stream()
-                .filter(m -> m.getBracketType() == TournamentMatch.BracketType.MAIN)
+                .filter(m -> m.getBracketType() == BracketType.MAIN)
                 .max((m1, m2) -> Integer.compare(m1.getRoundNumber(), m2.getRoundNumber()))
                 .orElse(null);
 
@@ -386,7 +389,7 @@ public class DoubleEliminationAlgorithm implements TournamentAlgorithm {
     }
 
     @Override
-    public Tournament.TournamentType getTournamentType() {
-        return Tournament.TournamentType.DOUBLE_ELIMINATION;
+    public TournamentType getTournamentType() {
+        return TournamentType.DOUBLE_ELIMINATION;
     }
 }

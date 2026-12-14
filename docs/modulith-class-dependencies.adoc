@@ -103,9 +103,9 @@ No direct cross-module class dependencies.
 |Source class |Source package |Target module |Target class |Target package |Dependency types
 
 |`TankGameRawWebSocketConfig`
-|`biz.thonbecker.personal.tankgame.web`
+|`biz.thonbecker.personal.tankgame.platform.web`
 |Shared Infrastructure
-|`CorsOriginProperties`
+|`AllowedCorsOrigins`
 |`biz.thonbecker.personal.shared.api`
 |`DEFAULT, USES_COMPONENT`
 
@@ -435,49 +435,49 @@ No direct cross-module class dependencies.
 |`DEFAULT`
 
 |`NotificationEventListener`
-|`biz.thonbecker.personal.notification.api`
+|`biz.thonbecker.personal.notification.platform`
 |Booking
 |`BookingCancelledEvent`
 |`biz.thonbecker.personal.booking.api`
 |`DEFAULT, EVENT_LISTENER`
 
 |`NotificationEventListener`
-|`biz.thonbecker.personal.notification.api`
+|`biz.thonbecker.personal.notification.platform`
 |Booking
 |`BookingCreatedEvent`
 |`biz.thonbecker.personal.booking.api`
 |`DEFAULT, EVENT_LISTENER`
 
 |`EventLoggingListener`
-|`biz.thonbecker.personal.notification.api`
+|`biz.thonbecker.personal.notification.platform`
 |Foosball
 |`GameRecordedEvent`
 |`biz.thonbecker.personal.foosball.api`
 |`DEFAULT, EVENT_LISTENER`
 
 |`EventLoggingListener`
-|`biz.thonbecker.personal.notification.api`
+|`biz.thonbecker.personal.notification.platform`
 |Foosball
 |`PlayerCreatedEvent`
 |`biz.thonbecker.personal.foosball.api`
 |`DEFAULT, EVENT_LISTENER`
 
 |`EventLoggingListener`
-|`biz.thonbecker.personal.notification.api`
+|`biz.thonbecker.personal.notification.platform`
 |Trivia Quiz
 |`PlayerJoinedQuizEvent`
 |`biz.thonbecker.personal.trivia.api`
 |`DEFAULT, EVENT_LISTENER`
 
 |`EventLoggingListener`
-|`biz.thonbecker.personal.notification.api`
+|`biz.thonbecker.personal.notification.platform`
 |Trivia Quiz
 |`QuizCompletedEvent`
 |`biz.thonbecker.personal.trivia.api`
 |`DEFAULT, EVENT_LISTENER`
 
 |`EventLoggingListener`
-|`biz.thonbecker.personal.notification.api`
+|`biz.thonbecker.personal.notification.platform`
 |Trivia Quiz
 |`QuizStartedEvent`
 |`biz.thonbecker.personal.trivia.api`
@@ -491,28 +491,28 @@ No direct cross-module class dependencies.
 |`DEFAULT`
 
 |`EventLoggingListener`
-|`biz.thonbecker.personal.notification.api`
+|`biz.thonbecker.personal.notification.platform`
 |User Management
 |`UserLoginEvent`
 |`biz.thonbecker.personal.user.api`
 |`DEFAULT, EVENT_LISTENER`
 
 |`EventLoggingListener`
-|`biz.thonbecker.personal.notification.api`
+|`biz.thonbecker.personal.notification.platform`
 |User Management
 |`UserProfileUpdatedEvent`
 |`biz.thonbecker.personal.user.api`
 |`DEFAULT, EVENT_LISTENER`
 
 |`EventLoggingListener`
-|`biz.thonbecker.personal.notification.api`
+|`biz.thonbecker.personal.notification.platform`
 |User Management
 |`UserRegisteredEvent`
 |`biz.thonbecker.personal.user.api`
 |`DEFAULT, EVENT_LISTENER`
 
 |`NotificationEventListener`
-|`biz.thonbecker.personal.notification.api`
+|`biz.thonbecker.personal.notification.platform`
 |User Management
 |`UserLoginLinkRequestedEvent`
 |`biz.thonbecker.personal.user.api`

@@ -1,6 +1,5 @@
 package biz.thonbecker.personal.shared.platform.configuration;
 
-import biz.thonbecker.personal.shared.api.CorsOriginProperties;
 import java.util.List;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.messaging.simp.config.ChannelRegistration;

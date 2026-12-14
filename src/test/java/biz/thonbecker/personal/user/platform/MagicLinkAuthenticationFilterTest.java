@@ -5,7 +5,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import biz.thonbecker.personal.user.api.UserSessionResolver;
 import biz.thonbecker.personal.user.platform.web.MagicLinkAuthenticationFilter;
 import jakarta.servlet.FilterChain;
 import java.util.Optional;

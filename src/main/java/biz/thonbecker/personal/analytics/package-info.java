@@ -9,7 +9,6 @@
 @org.springframework.modulith.ApplicationModule(
         displayName = "Analytics",
         allowedDependencies = {
-            "shared",
             "shared :: api",
             "booking :: api",
             "foosball :: api",

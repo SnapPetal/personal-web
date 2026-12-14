@@ -1,6 +1,5 @@
 package biz.thonbecker.personal.content.platform.client;
 
-import biz.thonbecker.personal.content.domain.DadJokeApiResponse;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.service.annotation.GetExchange;
 

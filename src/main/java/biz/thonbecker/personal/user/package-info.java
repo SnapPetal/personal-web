@@ -26,6 +26,6 @@
  */
 @org.springframework.modulith.ApplicationModule(
         displayName = "User Management",
-        allowedDependencies = {"shared", "shared :: api"})
+        allowedDependencies = {})
 @org.jspecify.annotations.NullMarked
 package biz.thonbecker.personal.user;

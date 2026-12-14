@@ -19,6 +19,6 @@
  */
 @org.springframework.modulith.ApplicationModule(
         displayName = "Content Services",
-        allowedDependencies = {"shared"})
+        allowedDependencies = {})
 @org.jspecify.annotations.NullMarked
 package biz.thonbecker.personal.content;

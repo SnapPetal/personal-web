@@ -1,6 +1,6 @@
 package biz.thonbecker.personal.user.platform.web;
 
-import biz.thonbecker.personal.user.api.UserSessionResolver;
+import biz.thonbecker.personal.user.platform.UserSessionResolver;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.Cookie;

@@ -1,5 +1,8 @@
 package biz.thonbecker.personal.foosball.platform.tournament.algorithm;
 
+import biz.thonbecker.personal.foosball.domain.BracketType;
+import biz.thonbecker.personal.foosball.domain.MatchStatus;
+import biz.thonbecker.personal.foosball.domain.TournamentType;
 import biz.thonbecker.personal.foosball.platform.persistence.Tournament;
 import biz.thonbecker.personal.foosball.platform.persistence.TournamentMatch;
 import biz.thonbecker.personal.foosball.platform.persistence.TournamentRegistration;
@@ -58,7 +61,7 @@ public class SingleEliminationAlgorithm implements TournamentAlgorithm {
 
             for (var matchNum = 1; matchNum <= matchesInRound; matchNum++) {
                 final var match = new TournamentMatch(tournament, round, matchNum);
-                match.setBracketType(TournamentMatch.BracketType.MAIN);
+                match.setBracketType(BracketType.MAIN);
                 matches.add(match);
             }
         }
@@ -130,7 +133,7 @@ public class SingleEliminationAlgorithm implements TournamentAlgorithm {
 
     private void advanceBye(TournamentMatch byeMatch, TournamentRegistration byeWinner) {
         byeMatch.setWinner(byeWinner);
-        byeMatch.setStatus(TournamentMatch.MatchStatus.WALKOVER);
+        byeMatch.setStatus(MatchStatus.WALKOVER);
 
         TournamentMatch nextMatch = byeMatch.getNextMatch();
         if (nextMatch != null) {
@@ -191,7 +194,7 @@ public class SingleEliminationAlgorithm implements TournamentAlgorithm {
     }
 
     @Override
-    public Tournament.TournamentType getTournamentType() {
-        return Tournament.TournamentType.SINGLE_ELIMINATION;
+    public TournamentType getTournamentType() {
+        return TournamentType.SINGLE_ELIMINATION;
     }
 }

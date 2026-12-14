@@ -1,6 +1,6 @@
 package biz.thonbecker.personal.foosball.platform.persistence;
 
-import biz.thonbecker.personal.foosball.platform.web.model.BracketViewDto;
+import biz.thonbecker.personal.foosball.domain.BracketMatch;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -15,7 +15,7 @@ public interface TournamentMatchRepository extends JpaRepository<TournamentMatch
     List<TournamentMatch> findByTournamentIdOrderByRoundNumberAscMatchNumberAsc(Long tournamentId);
 
     // Find bracket view for tournament
-    @Query("SELECT new biz.thonbecker.personal.foosball.platform.web.model.BracketViewDto("
+    @Query("SELECT new biz.thonbecker.personal.foosball.domain.BracketMatch("
             + "m.id, m.roundNumber, m.matchNumber, m.bracketType, "
             + "CASE WHEN m.team1 IS NOT NULL THEN "
             + "  CASE WHEN m.team1.teamName IS NOT NULL AND TRIM(m.team1.teamName) <> '' THEN m.team1.teamName "
@@ -47,7 +47,7 @@ public interface TournamentMatchRepository extends JpaRepository<TournamentMatch
             + "LEFT JOIN w.partner wpartner "
             + "WHERE m.tournament.id = :tournamentId "
             + "ORDER BY m.roundNumber ASC, m.matchNumber ASC")
-    List<BracketViewDto> findBracketView(@Param("tournamentId") Long tournamentId);
+    List<BracketMatch> findBracketView(@Param("tournamentId") Long tournamentId);
 
     // Find match with full details
     @Query("SELECT m FROM TournamentMatch m " + "LEFT JOIN FETCH m.tournament "

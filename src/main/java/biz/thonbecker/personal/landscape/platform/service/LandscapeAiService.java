@@ -2,10 +2,10 @@ package biz.thonbecker.personal.landscape.platform.service;
 
 import static java.util.Objects.nonNull;
 
-import biz.thonbecker.personal.landscape.api.HardinessZone;
-import biz.thonbecker.personal.landscape.api.LightRequirement;
-import biz.thonbecker.personal.landscape.api.SeasonalAnalysis;
-import biz.thonbecker.personal.landscape.api.WaterRequirement;
+import biz.thonbecker.personal.landscape.domain.HardinessZone;
+import biz.thonbecker.personal.landscape.domain.LightRequirement;
+import biz.thonbecker.personal.landscape.domain.SeasonalAnalysis;
+import biz.thonbecker.personal.landscape.domain.WaterRequirement;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;

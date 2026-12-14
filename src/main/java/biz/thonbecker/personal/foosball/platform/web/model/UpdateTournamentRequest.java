@@ -1,14 +1,16 @@
 package biz.thonbecker.personal.foosball.platform.web.model;
 
-import biz.thonbecker.personal.foosball.platform.persistence.Tournament;
+import biz.thonbecker.personal.foosball.domain.TournamentSettings;
+import biz.thonbecker.personal.foosball.domain.TournamentType;
 import jakarta.validation.constraints.Future;
 import jakarta.validation.constraints.Positive;
 import java.time.Instant;
+import java.util.Objects;
 
 public record UpdateTournamentRequest(
         String name,
         String description,
-        Tournament.TournamentType tournamentType,
+        TournamentType tournamentType,
 
         @Positive(message = "Maximum participants must be positive")
         Integer maxParticipants,
@@ -22,15 +24,15 @@ public record UpdateTournamentRequest(
         @Future(message = "Start date must be in the future")
         Instant startDate,
 
-        Tournament.TournamentSettings settings) {
+        TournamentSettings settings) {
     public UpdateTournamentRequest {
-        // Validation: registrationEnd should be after registrationStart
-        if (registrationStart != null && registrationEnd != null && !registrationEnd.isAfter(registrationStart)) {
+        if (Objects.nonNull(registrationStart)
+                && Objects.nonNull(registrationEnd)
+                && !registrationEnd.isAfter(registrationStart)) {
             throw new IllegalArgumentException("Registration end must be after registration start");
         }
 
-        // Validation: startDate should be after registrationEnd
-        if (registrationEnd != null && startDate != null && !startDate.isAfter(registrationEnd)) {
+        if (Objects.nonNull(registrationEnd) && Objects.nonNull(startDate) && !startDate.isAfter(registrationEnd)) {
             throw new IllegalArgumentException("Tournament start must be after registration end");
         }
     }

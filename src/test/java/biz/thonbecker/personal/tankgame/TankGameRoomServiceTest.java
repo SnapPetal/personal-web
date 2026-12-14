@@ -2,11 +2,11 @@ package biz.thonbecker.personal.tankgame;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import biz.thonbecker.personal.tankgame.application.TankGameRoomService;
 import biz.thonbecker.personal.tankgame.domain.GameState;
 import biz.thonbecker.personal.tankgame.domain.GameStateSnapshot;
 import biz.thonbecker.personal.tankgame.domain.PlayerInput;
 import biz.thonbecker.personal.tankgame.domain.Tank;
+import biz.thonbecker.personal.tankgame.platform.service.TankGameRoomService;
 import org.junit.jupiter.api.Test;
 
 class TankGameRoomServiceTest {

@@ -1,5 +1,7 @@
 package biz.thonbecker.personal.foosball.platform.persistence;
 
+import biz.thonbecker.personal.foosball.domain.BracketType;
+import biz.thonbecker.personal.foosball.domain.MatchStatus;
 import java.time.Instant;
 
 /**
@@ -12,7 +14,7 @@ public interface BracketView {
 
     Integer getMatchNumber();
 
-    TournamentMatch.BracketType getBracketType();
+    BracketType getBracketType();
 
     String getTeam1DisplayName();
 
@@ -20,7 +22,7 @@ public interface BracketView {
 
     String getWinnerDisplayName();
 
-    TournamentMatch.MatchStatus getStatus();
+    MatchStatus getStatus();
 
     Instant getScheduledTime();
 

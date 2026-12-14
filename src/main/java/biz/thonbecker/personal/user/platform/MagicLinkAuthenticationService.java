@@ -7,7 +7,6 @@ import biz.thonbecker.personal.user.api.UserAuthenticatedEvent;
 import biz.thonbecker.personal.user.api.UserLoggedOutEvent;
 import biz.thonbecker.personal.user.api.UserLoginEvent;
 import biz.thonbecker.personal.user.api.UserLoginLinkRequestedEvent;
-import biz.thonbecker.personal.user.api.UserSessionResolver;
 import biz.thonbecker.personal.user.domain.User;
 import biz.thonbecker.personal.user.platform.persistence.UserLoginTokenEntity;
 import biz.thonbecker.personal.user.platform.persistence.UserLoginTokenRepository;
@@ -59,14 +58,14 @@ public class MagicLinkAuthenticationService implements UserSessionResolver {
         final var user = userService
                 .findUserByEmail(normalizedEmail)
                 .orElseGet(() -> userService.registerUser(normalizedEmail, normalizedEmail));
-        if (!user.isEnabled()) {
+        if (!user.enabled()) {
             return;
         }
         final var token = UUID.randomUUID().toString() + UUID.randomUUID();
         final var now = Instant.now();
         final var loginToken = new UserLoginTokenEntity();
         loginToken.setTokenHash(hash(token));
-        loginToken.setUserId(user.getId());
+        loginToken.setUserId(user.id());
         loginToken.setEmail(normalizedEmail);
         loginToken.setRequestIp(requestIp);
         loginToken.setRequestedAt(now);
@@ -91,7 +90,7 @@ public class MagicLinkAuthenticationService implements UserSessionResolver {
 
         final var tokenEntity = loginToken.get();
         final var enabledUser =
-                userService.findUserById(tokenEntity.getUserId()).filter(User::isEnabled);
+                userService.findUserById(tokenEntity.getUserId()).filter(User::enabled);
         if (enabledUser.isEmpty()) {
             eventPublisher.publishEvent(new LoginFailedEvent(tokenEntity.getUserId(), "account_disabled"));
             return Optional.empty();
@@ -122,7 +121,7 @@ public class MagicLinkAuthenticationService implements UserSessionResolver {
                 .findBySessionHashAndRevokedAtIsNullAndExpiresAtAfter(hash(sessionToken), Instant.now())
                 .map(UserSessionEntity::getUserId)
                 .filter(userId ->
-                        userService.findUserById(userId).map(User::isEnabled).orElse(false));
+                        userService.findUserById(userId).map(User::enabled).orElse(false));
     }
 
     @Transactional

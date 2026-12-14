@@ -1,6 +1,5 @@
 package biz.thonbecker.personal.analytics.platform.service;
 
-import biz.thonbecker.personal.analytics.api.PostHogEventNames;
 import biz.thonbecker.personal.booking.api.BookingAvailabilityViewedEvent;
 import biz.thonbecker.personal.booking.api.BookingCancelledEvent;
 import biz.thonbecker.personal.booking.api.BookingCreatedEvent;

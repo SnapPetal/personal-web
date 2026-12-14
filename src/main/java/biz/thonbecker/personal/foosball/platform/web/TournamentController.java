@@ -1,14 +1,14 @@
 package biz.thonbecker.personal.foosball.platform.web;
 
+import biz.thonbecker.personal.foosball.domain.BracketMatch;
+import biz.thonbecker.personal.foosball.domain.TournamentSummary;
 import biz.thonbecker.personal.foosball.platform.TournamentService;
-import biz.thonbecker.personal.foosball.platform.web.model.BracketViewDto;
 import biz.thonbecker.personal.foosball.platform.web.model.CreateTournamentRequest;
 import biz.thonbecker.personal.foosball.platform.web.model.MatchScoreRequest;
 import biz.thonbecker.personal.foosball.platform.web.model.TournamentMatchResponse;
 import biz.thonbecker.personal.foosball.platform.web.model.TournamentRegistrationRequest;
 import biz.thonbecker.personal.foosball.platform.web.model.TournamentRegistrationResponse;
 import biz.thonbecker.personal.foosball.platform.web.model.TournamentResponse;
-import biz.thonbecker.personal.foosball.platform.web.model.TournamentSummaryDto;
 import biz.thonbecker.personal.foosball.platform.web.model.UpdateTournamentRequest;
 import biz.thonbecker.personal.foosball.platform.web.model.WalkoverRequest;
 import jakarta.validation.Valid;
@@ -31,57 +31,41 @@ public class TournamentController {
     // Tournament CRUD Operations
     @PostMapping
     public ResponseEntity<TournamentResponse> createTournament(
-            @Valid @RequestBody CreateTournamentRequest request, @RequestParam Long createdById) {
+            @Valid @RequestBody final CreateTournamentRequest request, @RequestParam final Long createdById) {
         log.info("Creating tournament: {} by player: {}", request.name(), createdById);
-
-        final var tournament = tournamentService.createTournament(request, createdById);
-        final var response = TournamentResponse.fromEntity(tournament);
-
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+        return ResponseEntity.status(HttpStatus.CREATED).body(tournamentService.createTournament(request, createdById));
     }
 
     @GetMapping
-    public ResponseEntity<List<TournamentSummaryDto>> getAllTournaments(Pageable pageable) {
-        final var tournaments = tournamentService.getTournamentSummaries(pageable);
-        return ResponseEntity.ok(tournaments.getContent());
+    public ResponseEntity<List<TournamentSummary>> getAllTournaments(final Pageable pageable) {
+        return ResponseEntity.ok(
+                tournamentService.getTournamentSummaries(pageable).getContent());
     }
 
     @GetMapping("/active")
     public ResponseEntity<List<TournamentResponse>> getActiveTournaments() {
-        final var tournaments = tournamentService.getActiveTournaments();
-        final var responses =
-                tournaments.stream().map(TournamentResponse::fromEntitySummary).toList();
-        return ResponseEntity.ok(responses);
+        return ResponseEntity.ok(tournamentService.getActiveTournaments());
     }
 
     @GetMapping("/player/{playerId}")
-    public ResponseEntity<List<TournamentResponse>> getTournamentsForPlayer(@PathVariable Long playerId) {
-        final var tournaments = tournamentService.getTournamentsForPlayer(playerId);
-        final var responses =
-                tournaments.stream().map(TournamentResponse::fromEntitySummary).toList();
-        return ResponseEntity.ok(responses);
+    public ResponseEntity<List<TournamentResponse>> getTournamentsForPlayer(@PathVariable final Long playerId) {
+        return ResponseEntity.ok(tournamentService.getTournamentsForPlayer(playerId));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<TournamentResponse> getTournamentById(@PathVariable Long id) {
-        final var tournament = tournamentService.getTournamentWithRegistrations(id);
-        final var response = TournamentResponse.fromEntity(tournament);
-        return ResponseEntity.ok(response);
+    public ResponseEntity<TournamentResponse> getTournamentById(@PathVariable final Long id) {
+        return ResponseEntity.ok(tournamentService.getTournamentWithRegistrations(id));
     }
 
     @PutMapping("/{id}")
     public ResponseEntity<TournamentResponse> updateTournament(
-            @PathVariable Long id, @Valid @RequestBody UpdateTournamentRequest request) {
+            @PathVariable final Long id, @Valid @RequestBody final UpdateTournamentRequest request) {
         log.info("Updating tournament: {}", id);
-
-        final var tournament = tournamentService.updateTournament(id, request);
-        final var response = TournamentResponse.fromEntity(tournament);
-
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(tournamentService.updateTournament(id, request));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteTournament(@PathVariable Long id) {
+    public ResponseEntity<Void> deleteTournament(@PathVariable final Long id) {
         log.info("Deleting tournament: {}", id);
         tournamentService.deleteTournament(id);
         return ResponseEntity.noContent().build();
@@ -89,126 +73,85 @@ public class TournamentController {
 
     // Tournament Status Management
     @PostMapping("/{id}/registration/open")
-    public ResponseEntity<TournamentResponse> openRegistration(@PathVariable Long id) {
+    public ResponseEntity<TournamentResponse> openRegistration(@PathVariable final Long id) {
         log.info("Opening registration for tournament: {}", id);
-
-        final var tournament = tournamentService.openRegistration(id);
-        final var response = TournamentResponse.fromEntitySummary(tournament);
-
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(tournamentService.openRegistration(id));
     }
 
     @PostMapping("/{id}/registration/close")
-    public ResponseEntity<TournamentResponse> closeRegistration(@PathVariable Long id) {
+    public ResponseEntity<TournamentResponse> closeRegistration(@PathVariable final Long id) {
         log.info("Closing registration for tournament: {}", id);
-
-        final var tournament = tournamentService.closeRegistration(id);
-        final var response = TournamentResponse.fromEntitySummary(tournament);
-
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(tournamentService.closeRegistration(id));
     }
 
     @PostMapping("/{id}/start")
-    public ResponseEntity<TournamentResponse> startTournament(@PathVariable Long id) {
+    public ResponseEntity<TournamentResponse> startTournament(@PathVariable final Long id) {
         log.info("Starting tournament: {}", id);
-
-        final var tournament = tournamentService.startTournament(id);
-        final var response = TournamentResponse.fromEntitySummary(tournament);
-
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(tournamentService.startTournament(id));
     }
 
     @PostMapping("/{id}/cancel")
-    public ResponseEntity<TournamentResponse> cancelTournament(@PathVariable Long id) {
+    public ResponseEntity<TournamentResponse> cancelTournament(@PathVariable final Long id) {
         log.info("Cancelling tournament: {}", id);
-
-        final var tournament = tournamentService.cancelTournament(id);
-        final var response = TournamentResponse.fromEntitySummary(tournament);
-
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(tournamentService.cancelTournament(id));
     }
 
     // Registration Management
     @PostMapping("/{id}/register")
     public ResponseEntity<TournamentRegistrationResponse> registerForTournament(
-            @PathVariable Long id, @Valid @RequestBody TournamentRegistrationRequest request) {
+            @PathVariable final Long id, @Valid @RequestBody final TournamentRegistrationRequest request) {
         log.info("Registering player {} for tournament {}", request.playerId(), id);
-
-        final var registration = tournamentService.registerForTournament(id, request);
-        final var response = TournamentRegistrationResponse.fromEntity(registration);
-
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+        return ResponseEntity.status(HttpStatus.CREATED).body(tournamentService.registerForTournament(id, request));
     }
 
     @DeleteMapping("/{id}/register/{playerId}")
-    public ResponseEntity<Void> withdrawFromTournament(@PathVariable Long id, @PathVariable Long playerId) {
+    public ResponseEntity<Void> withdrawFromTournament(@PathVariable final Long id, @PathVariable final Long playerId) {
         log.info("Withdrawing player {} from tournament {}", playerId, id);
-
         tournamentService.withdrawFromTournament(id, playerId);
         return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/{id}/registrations")
-    public ResponseEntity<List<TournamentRegistrationResponse>> getTournamentRegistrations(@PathVariable Long id) {
-        final var registrations = tournamentService.getTournamentRegistrations(id);
-        final var responses = registrations.stream()
-                .map(TournamentRegistrationResponse::fromEntity)
-                .toList();
-        return ResponseEntity.ok(responses);
+    public ResponseEntity<List<TournamentRegistrationResponse>> getTournamentRegistrations(
+            @PathVariable final Long id) {
+        return ResponseEntity.ok(tournamentService.getTournamentRegistrations(id));
     }
 
     // Bracket and Match Management
     @GetMapping("/{id}/bracket")
-    public ResponseEntity<List<BracketViewDto>> getBracket(@PathVariable Long id) {
-        final var bracket = tournamentService.getBracketView(id);
-        return ResponseEntity.ok(bracket);
+    public ResponseEntity<List<BracketMatch>> getBracket(@PathVariable final Long id) {
+        return ResponseEntity.ok(tournamentService.getBracketView(id));
     }
 
     @GetMapping("/{id}/matches")
-    public ResponseEntity<List<TournamentMatchResponse>> getTournamentMatches(@PathVariable Long id) {
-        final var matches = tournamentService.getTournamentMatches(id);
-        final var responses =
-                matches.stream().map(TournamentMatchResponse::fromEntity).toList();
-        return ResponseEntity.ok(responses);
+    public ResponseEntity<List<TournamentMatchResponse>> getTournamentMatches(@PathVariable final Long id) {
+        return ResponseEntity.ok(tournamentService.getTournamentMatches(id));
     }
 
     @GetMapping("/matches/{matchId}")
-    public ResponseEntity<TournamentMatchResponse> getMatchById(@PathVariable Long matchId) {
-        final var match = tournamentService.getMatchById(matchId);
-        final var response = TournamentMatchResponse.fromEntity(match);
-        return ResponseEntity.ok(response);
+    public ResponseEntity<TournamentMatchResponse> getMatchById(@PathVariable final Long matchId) {
+        return ResponseEntity.ok(tournamentService.getMatchById(matchId));
     }
 
     @PostMapping("/matches/{matchId}/complete")
     public ResponseEntity<TournamentMatchResponse> completeMatch(
-            @PathVariable Long matchId, @RequestParam Long gameId) {
+            @PathVariable final Long matchId, @RequestParam final Long gameId) {
         log.info("Completing match {} with game {}", matchId, gameId);
-
-        final var match = tournamentService.completeMatch(matchId, gameId);
-        final var response = TournamentMatchResponse.fromEntity(match);
-
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(tournamentService.completeMatch(matchId, gameId));
     }
 
     @PostMapping("/matches/{matchId}/walkover")
     public ResponseEntity<TournamentMatchResponse> recordWalkover(
-            @PathVariable Long matchId, @Valid @RequestBody WalkoverRequest request) {
+            @PathVariable final Long matchId, @Valid @RequestBody final WalkoverRequest request) {
         log.info("Recording walkover for match {} with winner {}", matchId, request.winnerRegistrationId());
-
-        final var match = tournamentService.recordWalkover(matchId, request);
-        final var response = TournamentMatchResponse.fromEntity(match);
-
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(tournamentService.recordWalkover(matchId, request));
     }
 
     @PostMapping("/matches/{matchId}/score")
     public ResponseEntity<TournamentMatchResponse> recordScore(
-            @PathVariable Long matchId, @Valid @RequestBody MatchScoreRequest request) {
+            @PathVariable final Long matchId, @Valid @RequestBody final MatchScoreRequest request) {
         log.info("Recording score for match {}: {} - {}", matchId, request.team1Score(), request.team2Score());
-
-        final var match = tournamentService.recordMatchScore(matchId, request.team1Score(), request.team2Score());
-        final var response = TournamentMatchResponse.fromEntity(match);
-
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(
+                tournamentService.recordMatchScore(matchId, request.team1Score(), request.team2Score()));
     }
 }

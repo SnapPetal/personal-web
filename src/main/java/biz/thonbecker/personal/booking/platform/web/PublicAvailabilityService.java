@@ -1,6 +1,6 @@
 package biz.thonbecker.personal.booking.platform.web;
 
-import biz.thonbecker.personal.booking.api.BookingType;
+import biz.thonbecker.personal.booking.domain.BookingType;
 import biz.thonbecker.personal.booking.platform.BookingService;
 import biz.thonbecker.personal.booking.platform.web.model.PublicAvailabilityResponse;
 import biz.thonbecker.personal.booking.platform.web.model.PublicAvailabilitySlot;

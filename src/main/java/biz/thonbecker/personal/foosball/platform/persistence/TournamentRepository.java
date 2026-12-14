@@ -1,5 +1,6 @@
 package biz.thonbecker.personal.foosball.platform.persistence;
 
+import biz.thonbecker.personal.foosball.domain.TournamentSummary;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -26,7 +27,7 @@ public interface TournamentRepository extends JpaRepository<Tournament, Long> {
     List<Tournament> findTournamentsForPlayer(@Param("playerId") Long playerId, @Param("tenantId") Long tenantId);
 
     // Tournament summary projection
-    @Query("SELECT new biz.thonbecker.personal.foosball.platform.web.model.TournamentSummaryDto("
+    @Query("SELECT new biz.thonbecker.personal.foosball.domain.TournamentSummary("
             + "t.id, t.name, t.description, t.tournamentType, t.status, "
             + "t.maxParticipants, t.registrationStart, t.registrationEnd, "
             + "t.startDate, t.endDate, cb.name, t.createdAt, "
@@ -39,8 +40,7 @@ public interface TournamentRepository extends JpaRepository<Tournament, Long> {
             + "t.maxParticipants, t.registrationStart, t.registrationEnd, "
             + "t.startDate, t.endDate, cb.name, t.createdAt "
             + "ORDER BY t.createdAt DESC")
-    Page<biz.thonbecker.personal.foosball.platform.web.model.TournamentSummaryDto> findTournamentSummaries(
-            @Param("tenantId") Long tenantId, Pageable pageable);
+    Page<TournamentSummary> findTournamentSummaries(@Param("tenantId") Long tenantId, Pageable pageable);
 
     // Find tournament with full details
     @Query("SELECT t FROM Tournament t " + "LEFT JOIN FETCH t.registrations r "

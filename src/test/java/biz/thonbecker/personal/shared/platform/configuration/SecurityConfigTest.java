@@ -7,7 +7,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import biz.thonbecker.personal.shared.api.CorsOriginProperties;
 import jakarta.servlet.Filter;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;

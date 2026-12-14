@@ -1,8 +1,8 @@
 package biz.thonbecker.personal.content.platform.web;
 
 import biz.thonbecker.personal.content.domain.BibleVerse;
-import biz.thonbecker.personal.content.domain.BibleVerseResponse;
 import biz.thonbecker.personal.content.platform.client.BibleVerseHttpClient;
+import biz.thonbecker.personal.content.platform.client.BibleVerseResponse;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import java.time.LocalDate;

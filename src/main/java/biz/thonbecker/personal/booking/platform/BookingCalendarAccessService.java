@@ -2,7 +2,7 @@ package biz.thonbecker.personal.booking.platform;
 
 import biz.thonbecker.personal.booking.api.BookingCalendarAccess;
 import biz.thonbecker.personal.booking.api.BookingCreatedEvent;
-import biz.thonbecker.personal.booking.api.BookingStatus;
+import biz.thonbecker.personal.booking.domain.BookingStatus;
 import biz.thonbecker.personal.booking.platform.persistence.BookingRepository;
 import java.time.LocalDateTime;
 import java.time.ZoneId;

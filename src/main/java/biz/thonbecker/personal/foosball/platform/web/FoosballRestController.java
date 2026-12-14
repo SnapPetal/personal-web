@@ -1,13 +1,12 @@
 package biz.thonbecker.personal.foosball.platform.web;
 
-import biz.thonbecker.personal.foosball.platform.FoosballDataService;
-import biz.thonbecker.personal.foosball.platform.persistence.Game;
-import biz.thonbecker.personal.foosball.platform.persistence.GameWithPlayers;
-import biz.thonbecker.personal.foosball.platform.persistence.Player;
-import biz.thonbecker.personal.foosball.platform.persistence.PlayerStats;
-import biz.thonbecker.personal.foosball.platform.persistence.TeamStats;
+import biz.thonbecker.personal.foosball.platform.FoosballService;
 import biz.thonbecker.personal.foosball.platform.web.model.CreatePlayerRequest;
+import biz.thonbecker.personal.foosball.platform.web.model.FoosballGameResponse;
+import biz.thonbecker.personal.foosball.platform.web.model.FoosballPlayerResponse;
 import biz.thonbecker.personal.foosball.platform.web.model.GameRequest;
+import biz.thonbecker.personal.foosball.platform.web.model.PlayerStatsResponse;
+import biz.thonbecker.personal.foosball.platform.web.model.TeamStatsResponse;
 import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,160 +23,109 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/foosball/{tenantSlug}")
 public class FoosballRestController {
 
-    private final FoosballDataService foosballService;
+    private final FoosballService foosballService;
 
     @Autowired
-    public FoosballRestController(FoosballDataService foosballService) {
+    public FoosballRestController(final FoosballService foosballService) {
         this.foosballService = foosballService;
     }
 
-    // Player endpoints
     @PostMapping("/players")
-    public ResponseEntity<Player> createPlayer(@RequestBody CreatePlayerRequest request) {
-        final var player = foosballService.createPlayer(request.name());
-        return ResponseEntity.ok(player);
+    public ResponseEntity<FoosballPlayerResponse> createPlayer(@RequestBody final CreatePlayerRequest request) {
+        return ResponseEntity.ok(foosballService.createPlayerResponse(request.name()));
     }
 
     @GetMapping("/players")
-    public ResponseEntity<List<Player>> getAllPlayers() {
-        final var players = foosballService.getAllPlayers();
-        return ResponseEntity.ok(players);
+    public ResponseEntity<List<FoosballPlayerResponse>> getAllPlayers() {
+        return ResponseEntity.ok(foosballService.getAllPlayerResponses());
     }
 
     @GetMapping("/players/{id}")
-    public ResponseEntity<Player> getPlayerById(@PathVariable Long id) {
-        return foosballService.getAllPlayers().stream()
-                .filter(p -> p.getId().equals(id))
-                .findFirst()
+    public ResponseEntity<FoosballPlayerResponse> getPlayerById(@PathVariable final Long id) {
+        return foosballService
+                .findPlayerResponseById(id)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping("/players/search")
-    public ResponseEntity<List<Player>> searchPlayers(@RequestParam String name) {
-        final var players = foosballService.getAllPlayers().stream()
-                .filter(p -> p.getName().toLowerCase().contains(name.toLowerCase()))
-                .toList();
-        return ResponseEntity.ok(players);
+    public ResponseEntity<List<FoosballPlayerResponse>> searchPlayers(@RequestParam final String name) {
+        return ResponseEntity.ok(foosballService.searchPlayerResponses(name));
     }
 
-    // Game endpoints
     @PostMapping("/games")
-    public ResponseEntity<Game> recordGame(@RequestBody GameRequest request) {
-        final var whiteTeamPlayer1 =
-                foosballService.findPlayerById(request.whiteTeamPlayer1Id()).orElse(null);
-        final var whiteTeamPlayer2 =
-                foosballService.findPlayerById(request.whiteTeamPlayer2Id()).orElse(null);
-        final var blackTeamPlayer1 =
-                foosballService.findPlayerById(request.blackTeamPlayer1Id()).orElse(null);
-        final var blackTeamPlayer2 =
-                foosballService.findPlayerById(request.blackTeamPlayer2Id()).orElse(null);
-
-        if (whiteTeamPlayer1 == null
-                || whiteTeamPlayer2 == null
-                || blackTeamPlayer1 == null
-                || blackTeamPlayer2 == null) {
-            return ResponseEntity.badRequest().build();
-        }
-
-        // Determine winner from scores (scores no longer stored)
-        Game.TeamColor winner;
-        if (request.whiteTeamScore() > request.blackTeamScore()) {
-            winner = Game.TeamColor.WHITE;
-        } else if (request.blackTeamScore() > request.whiteTeamScore()) {
-            winner = Game.TeamColor.BLACK;
-        } else {
-            winner = null; // Draw
-        }
-
-        final var game = foosballService.recordGame(
-                whiteTeamPlayer1, whiteTeamPlayer2, blackTeamPlayer1, blackTeamPlayer2, winner);
-        return ResponseEntity.ok(game);
+    public ResponseEntity<FoosballGameResponse> recordGame(@RequestBody final GameRequest request) {
+        return foosballService
+                .recordGameResponse(request)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.badRequest().build());
     }
 
     @GetMapping("/games")
-    public ResponseEntity<List<Game>> getAllGames() {
-        final var games = foosballService.getAllGames();
-        return ResponseEntity.ok(games);
+    public ResponseEntity<List<FoosballGameResponse>> getAllGames() {
+        return ResponseEntity.ok(foosballService.getAllGameResponses());
     }
 
     @GetMapping("/games/{id}")
-    public ResponseEntity<Game> getGameById(@PathVariable Long id) {
+    public ResponseEntity<FoosballGameResponse> getGameById(@PathVariable final Long id) {
         return foosballService
-                .getGameById(id)
+                .getGameResponseById(id)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping("/games/recent")
-    public ResponseEntity<List<GameWithPlayers>> getRecentGames() {
-        final var games = foosballService.getRecentGames();
-        return ResponseEntity.ok(games);
+    public ResponseEntity<List<FoosballGameResponse>> getRecentGames() {
+        return ResponseEntity.ok(foosballService.getRecentGameResponses());
     }
 
-    // Statistics endpoints
     @GetMapping("/stats/players/top-win-percentage")
-    public ResponseEntity<List<PlayerStats>> getTopPlayersByWinPercentage(
-            @RequestParam(defaultValue = "5") int minGames) {
-        final var stats = foosballService.getTopPlayersByWinPercentage(minGames);
-        return ResponseEntity.ok(stats);
+    public ResponseEntity<List<PlayerStatsResponse>> getTopPlayersByWinPercentage(
+            @RequestParam(defaultValue = "5") final int minGames) {
+        return ResponseEntity.ok(foosballService.getTopPlayerStatsByWinPercentage(minGames));
     }
 
     @GetMapping("/stats/players/top-total-games")
-    public ResponseEntity<List<PlayerStats>> getTopPlayersByTotalGames(@RequestParam(defaultValue = "5") int minGames) {
-        final var stats = foosballService.getTopPlayersByTotalGames(minGames);
-        return ResponseEntity.ok(stats);
+    public ResponseEntity<List<PlayerStatsResponse>> getTopPlayersByTotalGames(
+            @RequestParam(defaultValue = "5") final int minGames) {
+        return ResponseEntity.ok(foosballService.getTopPlayerStatsByTotalGames(minGames));
     }
 
     @GetMapping("/stats/players/top-wins")
-    public ResponseEntity<List<PlayerStats>> getTopPlayersByWins(@RequestParam(defaultValue = "5") int minGames) {
-        final var stats = foosballService.getTopPlayersByWins(minGames);
-        return ResponseEntity.ok(stats);
+    public ResponseEntity<List<PlayerStatsResponse>> getTopPlayersByWins(
+            @RequestParam(defaultValue = "5") final int minGames) {
+        return ResponseEntity.ok(foosballService.getTopPlayerStatsByWins(minGames));
     }
 
     @GetMapping("/stats/players/all")
-    public ResponseEntity<List<PlayerStats>> getAllPlayerStats() {
-        // Return players ordered by win percentage (ELO ratings available via /players/leaderboard)
-        final var stats = foosballService.getAllPlayerStatsOrderedByWinPercentage();
-        return ResponseEntity.ok(stats);
+    public ResponseEntity<List<PlayerStatsResponse>> getAllPlayerStats() {
+        return ResponseEntity.ok(foosballService.getAllPlayerStatsResponses());
     }
 
     @GetMapping("/players/leaderboard")
-    public ResponseEntity<List<Player>> getLeaderboard() {
-        // ELO-based leaderboard
-        final var leaderboard = foosballService.getLeaderboard();
-        return ResponseEntity.ok(leaderboard);
+    public ResponseEntity<List<FoosballPlayerResponse>> getLeaderboard() {
+        return ResponseEntity.ok(foosballService.getLeaderboardResponses());
     }
 
-    // Team performance statistics
     @GetMapping("/stats/teams/top-win-percentage")
-    public ResponseEntity<List<TeamStats>> getTopTeamsByWinPercentage(@RequestParam(defaultValue = "5") int minGames) {
-        final var stats = foosballService.getTopTeamsByWinPercentage(minGames);
-        return ResponseEntity.ok(stats);
+    public ResponseEntity<List<TeamStatsResponse>> getTopTeamsByWinPercentage(
+            @RequestParam(defaultValue = "5") final int minGames) {
+        return ResponseEntity.ok(foosballService.getTopTeamStatsByWinPercentage(minGames));
     }
 
     @GetMapping("/stats/teams/top-average-score")
-    public ResponseEntity<List<TeamStats>> getTopTeamsByAverageScore(@RequestParam(defaultValue = "5") int minGames) {
-        final var stats = foosballService.getTopTeamsByAverageScore(minGames);
-        return ResponseEntity.ok(stats);
+    public ResponseEntity<List<TeamStatsResponse>> getTopTeamsByAverageScore(
+            @RequestParam(defaultValue = "5") final int minGames) {
+        return ResponseEntity.ok(foosballService.getTopTeamStatsByAverageScore(minGames));
     }
 
     @GetMapping("/stats/teams/all")
-    public ResponseEntity<List<TeamStats>> getAllTeamStats() {
-        final var stats = foosballService.getAllTeamStatsOrderedByWinPercentage();
-        return ResponseEntity.ok(stats);
+    public ResponseEntity<List<TeamStatsResponse>> getAllTeamStats() {
+        return ResponseEntity.ok(foosballService.getAllTeamStatsResponses());
     }
 
-    // Overview statistics
     @GetMapping("/stats/overview")
     public ResponseEntity<Map<String, Object>> getGameStatsOverview() {
-        Map<String, Object> stats = Map.ofEntries(
-                Map.entry("totalGames", foosballService.getTotalGames()),
-                Map.entry("totalPlayers", foosballService.getTotalPlayers()),
-                Map.entry("gamesWithWinner", foosballService.getGamesWithWinner()),
-                Map.entry("averageTotalScore", foosballService.getAverageTotalScore()),
-                Map.entry("highestTotalScore", foosballService.getHighestTotalScore()),
-                Map.entry("lowestTotalScore", foosballService.getLowestTotalScore()));
-        return ResponseEntity.ok(stats);
+        return ResponseEntity.ok(foosballService.getGameStatsOverview());
     }
 }

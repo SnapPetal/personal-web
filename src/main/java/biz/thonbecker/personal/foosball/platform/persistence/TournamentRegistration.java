@@ -1,5 +1,6 @@
 package biz.thonbecker.personal.foosball.platform.persistence;
 
+import biz.thonbecker.personal.foosball.domain.RegistrationStatus;
 import biz.thonbecker.personal.foosball.platform.tenant.TenantAssignmentListener;
 import com.fasterxml.jackson.annotation.JsonBackReference;
 import jakarta.persistence.*;
@@ -61,13 +62,6 @@ public class TournamentRegistration {
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
     private RegistrationStatus status = RegistrationStatus.ACTIVE;
-
-    // Enums
-    public enum RegistrationStatus {
-        ACTIVE,
-        WITHDRAWN,
-        DISQUALIFIED
-    }
 
     // Constructors
     public TournamentRegistration(Tournament tournament, Player player) {

@@ -2,13 +2,13 @@ package biz.thonbecker.personal.trivia.platform;
 
 import biz.thonbecker.personal.trivia.api.PlayerJoinedQuizEvent;
 import biz.thonbecker.personal.trivia.api.QuizCompletedEvent;
-import biz.thonbecker.personal.trivia.api.QuizPlayerState;
-import biz.thonbecker.personal.trivia.api.QuizQuestionState;
-import biz.thonbecker.personal.trivia.api.QuizResult;
 import biz.thonbecker.personal.trivia.api.QuizStartedEvent;
-import biz.thonbecker.personal.trivia.api.QuizState;
 import biz.thonbecker.personal.trivia.api.TriviaAnswerSubmittedEvent;
 import biz.thonbecker.personal.trivia.domain.*;
+import biz.thonbecker.personal.trivia.domain.QuizPlayerState;
+import biz.thonbecker.personal.trivia.domain.QuizQuestionState;
+import biz.thonbecker.personal.trivia.domain.QuizResult;
+import biz.thonbecker.personal.trivia.domain.QuizState;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;

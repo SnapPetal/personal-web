@@ -9,9 +9,9 @@
  * Other modules should interact with this module ONLY through:
  * <ul>
  *   <li>{@link biz.thonbecker.personal.landscape.platform.LandscapeService} - Main service implementation</li>
- *   <li>{@link biz.thonbecker.personal.landscape.api.LandscapePlan} - Domain model</li>
- *   <li>{@link biz.thonbecker.personal.landscape.api.PlantInfo} - Plant data model</li>
- *   <li>{@link biz.thonbecker.personal.landscape.api.HardinessZone} - Zone enumeration</li>
+ *   <li>{@link biz.thonbecker.personal.landscape.domain.LandscapePlan} - Domain model</li>
+ *   <li>{@link biz.thonbecker.personal.landscape.domain.PlantInfo} - Plant data model</li>
+ *   <li>{@link biz.thonbecker.personal.landscape.domain.HardinessZone} - Zone enumeration</li>
  * </ul>
  *
  * <h2>Internal Implementation</h2>
@@ -32,6 +32,6 @@
  */
 @org.springframework.modulith.ApplicationModule(
         displayName = "Landscape Planning",
-        allowedDependencies = {"shared", "shared :: api", "user :: api"})
+        allowedDependencies = {"shared :: api"})
 @org.jspecify.annotations.NullMarked
 package biz.thonbecker.personal.landscape;

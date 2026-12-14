@@ -2,8 +2,4 @@
 |===
 |Base package
 |`biz.thonbecker.personal.user`
-|Spring components
-|_Services_
-
-* `b.t.p.u.api.UserSessionResolver` (via `b.t.p.u.platform.MagicLinkAuthenticationService`)
 |===

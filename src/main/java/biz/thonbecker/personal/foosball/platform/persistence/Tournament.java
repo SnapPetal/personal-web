@@ -1,5 +1,9 @@
 package biz.thonbecker.personal.foosball.platform.persistence;
 
+import biz.thonbecker.personal.foosball.domain.RegistrationStatus;
+import biz.thonbecker.personal.foosball.domain.TournamentSettings;
+import biz.thonbecker.personal.foosball.domain.TournamentStatus;
+import biz.thonbecker.personal.foosball.domain.TournamentType;
 import biz.thonbecker.personal.foosball.platform.tenant.TenantAssignmentListener;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.CascadeType;
@@ -21,7 +25,6 @@ import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -112,24 +115,6 @@ public class Tournament {
     @JsonManagedReference
     private List<TournamentStanding> standings = new ArrayList<>();
 
-    // Enums
-    public enum TournamentType {
-        SINGLE_ELIMINATION,
-        DOUBLE_ELIMINATION,
-        ROUND_ROBIN,
-        SWISS_SYSTEM,
-        LADDER
-    }
-
-    public enum TournamentStatus {
-        DRAFT,
-        REGISTRATION_OPEN,
-        REGISTRATION_CLOSED,
-        IN_PROGRESS,
-        COMPLETED,
-        CANCELLED
-    }
-
     // Constructors
     public Tournament(String name, TournamentType tournamentType, Player createdBy) {
         this.name = name;
@@ -199,7 +184,7 @@ public class Tournament {
     // Helper methods
     public int getActiveRegistrationsCount() {
         return (int) registrations.stream()
-                .filter(reg -> reg.getStatus() == TournamentRegistration.RegistrationStatus.ACTIVE)
+                .filter(reg -> reg.getStatus() == RegistrationStatus.ACTIVE)
                 .count();
     }
 
@@ -210,21 +195,5 @@ public class Tournament {
 
     public boolean isRoundBased() {
         return tournamentType == TournamentType.ROUND_ROBIN || tournamentType == TournamentType.SWISS_SYSTEM;
-    }
-
-    // Tournament Settings class for JSON storage
-    @Getter
-    @Setter
-    @NoArgsConstructor
-    @AllArgsConstructor
-    public static class TournamentSettings {
-        private Integer pointsForWin = 3;
-        private Integer pointsForDraw = 1;
-        private Integer pointsForLoss = 0;
-        private Integer swissRounds = 5;
-        private Boolean allowDraws = true;
-        private Integer matchDuration = 30; // minutes
-        private Boolean autoAdvancement = true;
-        private Integer breakBetweenRounds = 10; // minutes
     }
 }

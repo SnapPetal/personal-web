@@ -9,6 +9,8 @@ import biz.thonbecker.personal.foosball.platform.persistence.PlayerStats;
 import biz.thonbecker.personal.foosball.platform.persistence.PlayerStatsRepository;
 import biz.thonbecker.personal.foosball.platform.persistence.TeamStats;
 import biz.thonbecker.personal.foosball.platform.persistence.TeamStatsRepository;
+import biz.thonbecker.personal.foosball.platform.persistence.Tenant;
+import biz.thonbecker.personal.foosball.platform.persistence.TenantRepository;
 import biz.thonbecker.personal.foosball.platform.tenant.TenantContext;
 import java.util.ArrayList;
 import java.util.List;
@@ -27,20 +29,27 @@ public class FoosballDataService {
     private final GameRepository gameRepository;
     private final PlayerStatsRepository playerStatsRepository;
     private final TeamStatsRepository teamStatsRepository;
+    private final TenantRepository tenantRepository;
     private final RatingService ratingService;
 
     @Autowired
     public FoosballDataService(
-            PlayerRepository playerRepository,
-            GameRepository gameRepository,
-            PlayerStatsRepository playerStatsRepository,
-            TeamStatsRepository teamStatsRepository,
-            RatingService ratingService) {
+            final PlayerRepository playerRepository,
+            final GameRepository gameRepository,
+            final PlayerStatsRepository playerStatsRepository,
+            final TeamStatsRepository teamStatsRepository,
+            final TenantRepository tenantRepository,
+            final RatingService ratingService) {
         this.playerRepository = playerRepository;
         this.gameRepository = gameRepository;
         this.playerStatsRepository = playerStatsRepository;
         this.teamStatsRepository = teamStatsRepository;
+        this.tenantRepository = tenantRepository;
         this.ratingService = ratingService;
+    }
+
+    public List<Tenant> getAllTenants() {
+        return tenantRepository.findAll();
     }
 
     // Player management

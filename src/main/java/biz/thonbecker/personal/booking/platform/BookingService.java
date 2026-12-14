@@ -1,6 +1,7 @@
 package biz.thonbecker.personal.booking.platform;
 
 import biz.thonbecker.personal.booking.api.*;
+import biz.thonbecker.personal.booking.domain.*;
 import biz.thonbecker.personal.booking.domain.exceptions.BookingNotFoundException;
 import biz.thonbecker.personal.booking.domain.exceptions.BookingTypeNotFoundException;
 import biz.thonbecker.personal.booking.domain.exceptions.InvalidBookingException;

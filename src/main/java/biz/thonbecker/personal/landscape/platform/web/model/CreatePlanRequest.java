@@ -1,6 +1,6 @@
 package biz.thonbecker.personal.landscape.platform.web.model;
 
-import biz.thonbecker.personal.landscape.api.HardinessZone;
+import biz.thonbecker.personal.landscape.domain.HardinessZone;
 
 /**
  * Request DTO for creating a new landscape plan.

@@ -12,9 +12,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import biz.thonbecker.personal.booking.api.Booking;
-import biz.thonbecker.personal.booking.api.BookingStatus;
-import biz.thonbecker.personal.booking.api.BookingType;
+import biz.thonbecker.personal.booking.domain.Booking;
+import biz.thonbecker.personal.booking.domain.BookingStatus;
+import biz.thonbecker.personal.booking.domain.BookingType;
 import biz.thonbecker.personal.booking.platform.BookingService;
 import biz.thonbecker.personal.shared.api.ServerExceptionReportedEvent;
 import java.time.Instant;

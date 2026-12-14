@@ -1,77 +1,29 @@
 package biz.thonbecker.personal.foosball.platform.web.model;
 
-import biz.thonbecker.personal.foosball.platform.persistence.Tournament;
+import biz.thonbecker.personal.foosball.domain.TournamentSettings;
+import biz.thonbecker.personal.foosball.domain.TournamentStatus;
+import biz.thonbecker.personal.foosball.domain.TournamentType;
 import java.time.Instant;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 public record TournamentResponse(
         Long id,
         String name,
-        String description,
-        Tournament.TournamentType tournamentType,
-        Tournament.TournamentStatus status,
-        Integer maxParticipants,
-        Instant registrationStart,
-        Instant registrationEnd,
-        Instant startDate,
-        Instant endDate,
+        @Nullable String description,
+        TournamentType tournamentType,
+        TournamentStatus status,
+        @Nullable Integer maxParticipants,
+        @Nullable Instant registrationStart,
+        @Nullable Instant registrationEnd,
+        @Nullable Instant startDate,
+        @Nullable Instant endDate,
         String createdBy,
-        Tournament.TournamentSettings settings,
+        @Nullable TournamentSettings settings,
         Instant createdAt,
-        Instant updatedAt,
+        @Nullable Instant updatedAt,
         int registrationsCount,
         int activeRegistrationsCount,
         boolean canRegister,
         boolean canStart,
-        List<TournamentRegistrationResponse> registrations) {
-    public static TournamentResponse fromEntity(Tournament tournament) {
-        List<TournamentRegistrationResponse> registrationResponses = tournament.getRegistrations().stream()
-                .map(TournamentRegistrationResponse::fromEntity)
-                .toList();
-
-        return new TournamentResponse(
-                tournament.getId(),
-                tournament.getName(),
-                tournament.getDescription(),
-                tournament.getTournamentType(),
-                tournament.getStatus(),
-                tournament.getMaxParticipants(),
-                tournament.getRegistrationStart(),
-                tournament.getRegistrationEnd(),
-                tournament.getStartDate(),
-                tournament.getEndDate(),
-                tournament.getCreatedBy().getName(),
-                tournament.getSettings(),
-                tournament.getCreatedAt(),
-                tournament.getUpdatedAt(),
-                tournament.getRegistrations().size(),
-                tournament.getActiveRegistrationsCount(),
-                tournament.canRegister(),
-                tournament.canStart(),
-                registrationResponses);
-    }
-
-    public static TournamentResponse fromEntitySummary(Tournament tournament) {
-        return new TournamentResponse(
-                tournament.getId(),
-                tournament.getName(),
-                tournament.getDescription(),
-                tournament.getTournamentType(),
-                tournament.getStatus(),
-                tournament.getMaxParticipants(),
-                tournament.getRegistrationStart(),
-                tournament.getRegistrationEnd(),
-                tournament.getStartDate(),
-                tournament.getEndDate(),
-                tournament.getCreatedBy().getName(),
-                tournament.getSettings(),
-                tournament.getCreatedAt(),
-                tournament.getUpdatedAt(),
-                tournament.getRegistrations().size(),
-                tournament.getActiveRegistrationsCount(),
-                tournament.canRegister(),
-                tournament.canStart(),
-                null // Don't include registrations in summary
-                );
-    }
-}
+        @Nullable List<TournamentRegistrationResponse> registrations) {}

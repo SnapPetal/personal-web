@@ -3,5 +3,5 @@
 |Base package
 |`biz.thonbecker.personal.tankgame`
 |Bean references
-|* `b.t.p.s.api.CorsOriginProperties` (in Shared Infrastructure)
+|* `b.t.p.s.api.AllowedCorsOrigins` (in Shared Infrastructure)
 |===

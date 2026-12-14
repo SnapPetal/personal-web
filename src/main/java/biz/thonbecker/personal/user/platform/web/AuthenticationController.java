@@ -1,7 +1,7 @@
 package biz.thonbecker.personal.user.platform.web;
 
-import biz.thonbecker.personal.user.api.UserSessionResolver;
 import biz.thonbecker.personal.user.platform.MagicLinkAuthenticationService;
+import biz.thonbecker.personal.user.platform.UserSessionResolver;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.net.URLEncoder;

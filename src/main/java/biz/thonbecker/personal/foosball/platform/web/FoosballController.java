@@ -4,10 +4,9 @@ import biz.thonbecker.personal.foosball.domain.Game;
 import biz.thonbecker.personal.foosball.domain.GameResult;
 import biz.thonbecker.personal.foosball.domain.Player;
 import biz.thonbecker.personal.foosball.domain.Team;
+import biz.thonbecker.personal.foosball.domain.TournamentType;
 import biz.thonbecker.personal.foosball.platform.FoosballService;
 import biz.thonbecker.personal.foosball.platform.TournamentService;
-import biz.thonbecker.personal.foosball.platform.persistence.TenantRepository;
-import biz.thonbecker.personal.foosball.platform.persistence.Tournament;
 import biz.thonbecker.personal.foosball.platform.web.model.CreateTournamentRequest;
 import biz.thonbecker.personal.foosball.platform.web.model.TournamentRegistrationRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -34,19 +33,16 @@ public class FoosballController {
 
     private final FoosballService foosballService;
     private final TournamentService tournamentService;
-    private final TenantRepository tenantRepository;
 
-    public FoosballController(
-            FoosballService foosballService, TournamentService tournamentService, TenantRepository tenantRepository) {
+    public FoosballController(final FoosballService foosballService, final TournamentService tournamentService) {
         this.foosballService = foosballService;
         this.tournamentService = tournamentService;
-        this.tenantRepository = tenantRepository;
     }
 
     @GetMapping
-    public String foosballPage(Model model) {
-        boolean serviceAvailable = foosballService.isServiceAvailable();
-        model.addAttribute("tenants", tenantRepository.findAll());
+    public String foosballPage(final Model model) {
+        final var serviceAvailable = foosballService.isServiceAvailable();
+        model.addAttribute("tenants", foosballService.getAllTenants());
         model.addAttribute("serviceAvailable", serviceAvailable);
 
         if (serviceAvailable) {
@@ -100,16 +96,9 @@ public class FoosballController {
             @RequestParam Long createdById,
             HttpServletResponse response) {
         final var request = new CreateTournamentRequest(
-                name,
-                description,
-                Tournament.TournamentType.valueOf(tournamentType),
-                maxParticipants,
-                null,
-                null,
-                null,
-                null);
+                name, description, TournamentType.valueOf(tournamentType), maxParticipants, null, null, null, null);
         final var tournament = tournamentService.createTournament(request, createdById);
-        response.setHeader("HX-Redirect", "/foosball/" + tenantSlug + "/tournaments/" + tournament.getId());
+        response.setHeader("HX-Redirect", "/foosball/" + tenantSlug + "/tournaments/" + tournament.id());
     }
 
     @PostMapping("/tournaments/{id}/registration/open")

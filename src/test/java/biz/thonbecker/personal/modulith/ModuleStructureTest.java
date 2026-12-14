@@ -1,21 +1,41 @@
 package biz.thonbecker.personal.modulith;
 
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noMethods;
+import static org.assertj.core.api.Assertions.assertThat;
+
 import biz.thonbecker.personal.PersonalApplication;
+import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.importer.ClassFileImporter;
+import com.tngtech.archunit.core.importer.ImportOption;
+import jakarta.persistence.Entity;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.context.event.EventListener;
+import org.springframework.data.repository.Repository;
 import org.springframework.modulith.core.ApplicationModule;
 import org.springframework.modulith.core.ApplicationModuleDependency;
 import org.springframework.modulith.core.ApplicationModules;
 import org.springframework.modulith.docs.Documenter;
 import org.springframework.modulith.docs.Documenter.DiagramOptions;
+import org.springframework.modulith.events.ApplicationModuleListener;
+import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Controller;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Tests to verify and document the modular structure of the application using Spring Modulith 2.0.
@@ -23,7 +43,13 @@ import org.springframework.modulith.docs.Documenter.DiagramOptions;
  */
 class ModuleStructureTest {
 
+    private static final String ROOT_PACKAGE = "biz.thonbecker.personal";
+    private static final Set<String> ALLOWED_MODULE_TOP_PACKAGES = Set.of("api", "domain", "platform");
+
     private static final ApplicationModules modules = ApplicationModules.of(PersonalApplication.class);
+    private static final JavaClasses productionClasses = new ClassFileImporter()
+            .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+            .importPackages(ROOT_PACKAGE);
 
     /**
      * Verifies that all modules follow the defined architectural rules.
@@ -36,6 +62,246 @@ class ModuleStructureTest {
     @Test
     void verifiesModularStructure() {
         modules.verify();
+    }
+
+    /**
+     * Enforces strict, explicit, least-privilege cross-module dependency declarations.
+     */
+    @Test
+    void enforcesStrictExplicitModuleDependencies() {
+        modules.forEach(module -> {
+            final var moduleId = module.getIdentifier().toString();
+            final var annotation = module.getBasePackage()
+                    .getAnnotation(org.springframework.modulith.ApplicationModule.class)
+                    .orElseThrow(() ->
+                            new AssertionError("Module " + moduleId + " must be annotated with @ApplicationModule"));
+
+            assertThat(module.isOpen()).as("Module %s must be CLOSED", moduleId).isFalse();
+            assertThat(annotation.type())
+                    .as("Module %s must declare Type.CLOSED", moduleId)
+                    .isEqualTo(org.springframework.modulith.ApplicationModule.Type.CLOSED);
+
+            final var declared = Arrays.asList(annotation.allowedDependencies());
+            assertThat(declared)
+                    .as("Module %s must explicitly declare allowedDependencies (use {} when none)", moduleId)
+                    .doesNotContain(org.springframework.modulith.ApplicationModule.OPEN_TOKEN);
+
+            if ("shared".equals(moduleId)) {
+                assertThat(declared)
+                        .as("Shared module must not depend on any other module")
+                        .isEmpty();
+            }
+
+            assertThat(declared)
+                    .as("Module %s must only allow explicit ':: api' named interfaces", moduleId)
+                    .allSatisfy(dep -> assertThat(dep).endsWith(" :: api"));
+
+            final var actualTargetModules = module.getDirectDependencies(modules).stream()
+                    .map(dependency ->
+                            dependency.getTargetModule().getIdentifier().toString() + " :: api")
+                    .collect(Collectors.toCollection(TreeSet::new));
+
+            assertThat(new TreeSet<>(declared))
+                    .as("Module %s allowedDependencies must match actual cross-module dependencies", moduleId)
+                    .containsExactlyElementsOf(actualTargetModules);
+        });
+    }
+
+    /**
+     * Enforces the standard internal module layout: api/, domain/, and platform/.
+     */
+    @Test
+    void enforcesModulePackageConventions() {
+        modules.forEach(module -> {
+            final var moduleId = module.getIdentifier().toString();
+            final var basePackage = module.getBasePackage().getName();
+            final var moduleClasses = productionClasses.stream()
+                    .filter(clazz -> clazz.getPackageName().equals(basePackage)
+                            || clazz.getPackageName().startsWith(basePackage + "."))
+                    .filter(clazz -> !"package-info".equals(clazz.getSimpleName()))
+                    .toList();
+
+            assertThat(moduleClasses)
+                    .as("Module %s must not place classes directly in its root package", moduleId)
+                    .noneMatch(clazz -> clazz.getPackageName().equals(basePackage));
+
+            final var unexpectedSubpackages = moduleClasses.stream()
+                    .map(clazz -> clazz.getPackageName().substring(basePackage.length() + 1))
+                    .map(relative -> relative.contains(".") ? relative.substring(0, relative.indexOf('.')) : relative)
+                    .filter(topLevel -> !ALLOWED_MODULE_TOP_PACKAGES.contains(topLevel))
+                    .collect(Collectors.toCollection(TreeSet::new));
+
+            assertThat(unexpectedSubpackages)
+                    .as("Module %s must only use top-level packages %s", moduleId, ALLOWED_MODULE_TOP_PACKAGES)
+                    .isEmpty();
+
+            final var hasApiClasses = moduleClasses.stream()
+                    .anyMatch(clazz -> clazz.getPackageName().equals(basePackage + ".api")
+                            || clazz.getPackageName().startsWith(basePackage + ".api."));
+            if (hasApiClasses) {
+                assertThat(module.getNamedInterfaces().getByName("api"))
+                        .as("Module %s has classes in api/ and must export @NamedInterface(\"api\")", moduleId)
+                        .isPresent();
+            }
+        });
+    }
+
+    /**
+     * Enforces that domain packages stay free of infrastructure, persistence, Spring, and wire-format dependencies.
+     */
+    @Test
+    void enforcesPureDomainLayer() {
+        noClasses()
+                .that()
+                .resideInAPackage("..domain..")
+                .should()
+                .dependOnClassesThat()
+                .resideInAnyPackage(
+                        "..platform..",
+                        "jakarta.persistence..",
+                        "org.hibernate..",
+                        "org.springframework..",
+                        "com.fasterxml.jackson..",
+                        "tools.jackson..",
+                        "jakarta.servlet..",
+                        "software.amazon..")
+                .check(productionClasses);
+
+        modules.forEach(module -> {
+            final var moduleBase = module.getBasePackage().getName();
+            final var domainPackage = moduleBase + ".domain";
+            final var domainCrossModuleDeps = productionClasses.stream()
+                    .filter(clazz -> clazz.getPackageName().equals(domainPackage)
+                            || clazz.getPackageName().startsWith(domainPackage + "."))
+                    .flatMap(clazz -> clazz.getDirectDependenciesFromSelf().stream())
+                    .map(dep -> dep.getTargetClass().getPackageName())
+                    .filter(targetPkg -> targetPkg.startsWith(ROOT_PACKAGE + "."))
+                    .filter(targetPkg -> !targetPkg.equals(moduleBase) && !targetPkg.startsWith(moduleBase + "."))
+                    .collect(Collectors.toCollection(TreeSet::new));
+
+            assertThat(domainCrossModuleDeps)
+                    .as("Domain package of module %s must not depend on other modules", module.getIdentifier())
+                    .isEmpty();
+        });
+    }
+
+    /**
+     * Enforces that exported api/ packages contain self-contained contracts and immutable record events.
+     */
+    @Test
+    void enforcesCleanApiContracts() {
+        noClasses()
+                .that()
+                .resideInAPackage("..api..")
+                .should()
+                .dependOnClassesThat()
+                .resideInAnyPackage("..platform..", "..domain..")
+                .check(productionClasses);
+
+        noClasses()
+                .that()
+                .resideInAPackage("..api..")
+                .should()
+                .beAnnotatedWith(Component.class)
+                .orShould()
+                .beAnnotatedWith(ConfigurationProperties.class)
+                .orShould()
+                .beAnnotatedWith(Service.class)
+                .orShould()
+                .beAnnotatedWith(org.springframework.stereotype.Repository.class)
+                .orShould()
+                .beAnnotatedWith(Controller.class)
+                .orShould()
+                .beAnnotatedWith(RestController.class)
+                .check(productionClasses);
+
+        noMethods()
+                .that()
+                .areDeclaredInClassesThat()
+                .resideInAPackage("..api..")
+                .should()
+                .beAnnotatedWith(EventListener.class)
+                .orShould()
+                .beAnnotatedWith(TransactionalEventListener.class)
+                .orShould()
+                .beAnnotatedWith(ApplicationModuleListener.class)
+                .check(productionClasses);
+
+        final var nonRecordEvents = productionClasses.stream()
+                .filter(clazz -> clazz.getPackageName().endsWith(".api")
+                        || clazz.getPackageName().contains(".api."))
+                .filter(clazz -> clazz.getSimpleName().endsWith("Event"))
+                .filter(clazz -> !clazz.isRecord())
+                .map(clazz -> clazz.getFullName())
+                .toList();
+
+        assertThat(nonRecordEvents)
+                .as("All exported *Event types in api/ must be immutable Java records")
+                .isEmpty();
+    }
+
+    /**
+     * Enforces that JPA entities and Spring Data repositories stay inside platform/.
+     */
+    @Test
+    void enforcesPersistenceLayerPlacement() {
+        classes()
+                .that()
+                .areAnnotatedWith(Entity.class)
+                .should()
+                .resideInAPackage("..platform..")
+                .check(productionClasses);
+
+        classes()
+                .that()
+                .areAssignableTo(Repository.class)
+                .should()
+                .resideInAPackage("..platform..")
+                .check(productionClasses);
+    }
+
+    /**
+     * Enforces that web controllers and web models do not leak JPA entities, repositories, or persistence types.
+     */
+    @Test
+    void enforcesWebLayerIsolation() {
+        noClasses()
+                .that()
+                .resideInAPackage("..platform.web..")
+                .should()
+                .dependOnClassesThat()
+                .areAnnotatedWith(Entity.class)
+                .check(productionClasses);
+
+        noClasses()
+                .that()
+                .resideInAPackage("..platform.web..")
+                .should()
+                .dependOnClassesThat()
+                .areAssignableTo(Repository.class)
+                .check(productionClasses);
+
+        noClasses()
+                .that()
+                .resideInAPackage("..platform.web..")
+                .should()
+                .dependOnClassesThat()
+                .resideInAPackage("..platform.persistence..")
+                .check(productionClasses);
+    }
+
+    /**
+     * Enforces that persistence classes do not depend upward on web layer types.
+     */
+    @Test
+    void enforcesPersistenceLayerIsolation() {
+        noClasses()
+                .that()
+                .resideInAPackage("..platform.persistence..")
+                .should()
+                .dependOnClassesThat()
+                .resideInAPackage("..platform.web..")
+                .check(productionClasses);
     }
 
     /**

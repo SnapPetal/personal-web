@@ -1,5 +1,6 @@
 package biz.thonbecker.personal.foosball.platform.tournament.algorithm;
 
+import biz.thonbecker.personal.foosball.domain.TournamentType;
 import biz.thonbecker.personal.foosball.platform.persistence.Tournament;
 import biz.thonbecker.personal.foosball.platform.persistence.TournamentMatch;
 import biz.thonbecker.personal.foosball.platform.persistence.TournamentRegistration;
@@ -49,5 +50,5 @@ public interface TournamentAlgorithm {
      * Get the tournament type this algorithm handles
      * @return tournament type
      */
-    Tournament.TournamentType getTournamentType();
+    TournamentType getTournamentType();
 }

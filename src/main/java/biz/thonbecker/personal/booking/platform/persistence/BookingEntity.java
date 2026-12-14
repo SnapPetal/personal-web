@@ -1,6 +1,6 @@
 package biz.thonbecker.personal.booking.platform.persistence;
 
-import biz.thonbecker.personal.booking.api.BookingStatus;
+import biz.thonbecker.personal.booking.domain.BookingStatus;
 import jakarta.persistence.*;
 import java.time.Instant;
 import java.time.LocalDateTime;

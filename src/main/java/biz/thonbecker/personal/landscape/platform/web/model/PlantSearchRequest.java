@@ -1,8 +1,8 @@
 package biz.thonbecker.personal.landscape.platform.web.model;
 
-import biz.thonbecker.personal.landscape.api.HardinessZone;
-import biz.thonbecker.personal.landscape.api.LightRequirement;
-import biz.thonbecker.personal.landscape.api.WaterRequirement;
+import biz.thonbecker.personal.landscape.domain.HardinessZone;
+import biz.thonbecker.personal.landscape.domain.LightRequirement;
+import biz.thonbecker.personal.landscape.domain.WaterRequirement;
 
 /**
  * Request DTO for plant search.

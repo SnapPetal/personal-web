@@ -5,5 +5,5 @@
 |Spring components
 |_Configuration properties_
 
-* `b.t.p.s.api.CorsOriginProperties`
+* `b.t.p.s.api.AllowedCorsOrigins` (via `b.t.p.s.platform.configuration.CorsOriginProperties`)
 |===

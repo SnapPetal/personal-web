@@ -30,6 +30,6 @@
  */
 @org.springframework.modulith.ApplicationModule(
         displayName = "Trivia Quiz",
-        allowedDependencies = {"shared", "shared :: api", "user :: api"})
+        allowedDependencies = {})
 @org.jspecify.annotations.NullMarked
 package biz.thonbecker.personal.trivia;

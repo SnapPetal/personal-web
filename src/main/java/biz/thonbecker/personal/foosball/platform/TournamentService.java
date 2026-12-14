@@ -1,7 +1,13 @@
 package biz.thonbecker.personal.foosball.platform;
 
 import static java.util.Objects.isNull;
+import static java.util.Objects.nonNull;
 
+import biz.thonbecker.personal.foosball.domain.BracketMatch;
+import biz.thonbecker.personal.foosball.domain.RegistrationStatus;
+import biz.thonbecker.personal.foosball.domain.TournamentStatus;
+import biz.thonbecker.personal.foosball.domain.TournamentSummary;
+import biz.thonbecker.personal.foosball.domain.TournamentType;
 import biz.thonbecker.personal.foosball.platform.persistence.Game;
 import biz.thonbecker.personal.foosball.platform.persistence.GameRepository;
 import biz.thonbecker.personal.foosball.platform.persistence.PlayerRepository;
@@ -18,8 +24,10 @@ import biz.thonbecker.personal.foosball.platform.tournament.algorithm.DoubleElim
 import biz.thonbecker.personal.foosball.platform.tournament.algorithm.SingleEliminationAlgorithm;
 import biz.thonbecker.personal.foosball.platform.tournament.algorithm.TournamentAlgorithm;
 import biz.thonbecker.personal.foosball.platform.web.model.CreateTournamentRequest;
+import biz.thonbecker.personal.foosball.platform.web.model.TournamentMatchResponse;
 import biz.thonbecker.personal.foosball.platform.web.model.TournamentRegistrationRequest;
-import biz.thonbecker.personal.foosball.platform.web.model.TournamentSummaryDto;
+import biz.thonbecker.personal.foosball.platform.web.model.TournamentRegistrationResponse;
+import biz.thonbecker.personal.foosball.platform.web.model.TournamentResponse;
 import biz.thonbecker.personal.foosball.platform.web.model.UpdateTournamentRequest;
 import biz.thonbecker.personal.foosball.platform.web.model.WalkoverRequest;
 import jakarta.persistence.EntityNotFoundException;
@@ -44,21 +52,18 @@ public class TournamentService {
     private final PlayerRepository playerRepository;
     private final GameRepository gameRepository;
 
-    // Tournament algorithms
     private final SingleEliminationAlgorithm singleEliminationAlgorithm;
     private final DoubleEliminationAlgorithm doubleEliminationAlgorithm;
 
-    // Tournament CRUD Operations
-    public Tournament createTournament(CreateTournamentRequest request, Long createdById) {
+    public TournamentResponse createTournament(final CreateTournamentRequest request, final Long createdById) {
         log.info("Creating tournament: {} by player: {}", request.name(), createdById);
 
         final var creator = playerRepository
                 .findByTenantIdAndId(TenantContext.requireTenantId(), createdById)
                 .orElseThrow(() -> new EntityNotFoundException("Player not found with id: " + createdById));
 
-        // Support single and double elimination
-        if (request.tournamentType() != Tournament.TournamentType.SINGLE_ELIMINATION
-                && request.tournamentType() != Tournament.TournamentType.DOUBLE_ELIMINATION) {
+        if (request.tournamentType() != TournamentType.SINGLE_ELIMINATION
+                && request.tournamentType() != TournamentType.DOUBLE_ELIMINATION) {
             throw new UnsupportedOperationException(
                     "Currently only single and double elimination tournaments are supported");
         }
@@ -71,70 +76,77 @@ public class TournamentService {
         tournament.setStartDate(request.startDate());
         tournament.setSettings(request.settings());
 
-        return tournamentRepository.save(tournament);
+        return TournamentMapper.toResponse(tournamentRepository.save(tournament));
     }
 
-    public Tournament updateTournament(Long tournamentId, UpdateTournamentRequest request) {
+    public TournamentResponse updateTournament(final Long tournamentId, final UpdateTournamentRequest request) {
         log.info("Updating tournament: {}", tournamentId);
 
-        final var tournament = getTournamentById(tournamentId);
+        final var tournament = getTournamentEntityById(tournamentId);
 
-        // Only allow updates if tournament is still in draft or registration phase
-        if (tournament.getStatus() != Tournament.TournamentStatus.DRAFT
-                && tournament.getStatus() != Tournament.TournamentStatus.REGISTRATION_OPEN) {
+        if (tournament.getStatus() != TournamentStatus.DRAFT
+                && tournament.getStatus() != TournamentStatus.REGISTRATION_OPEN) {
             throw new IllegalStateException("Cannot update tournament that has started");
         }
 
-        // Update fields if provided
-        if (request.name() != null) tournament.setName(request.name());
-        if (request.description() != null) tournament.setDescription(request.description());
-        if (request.tournamentType() != null) {
-            if (request.tournamentType() != Tournament.TournamentType.SINGLE_ELIMINATION
-                    && request.tournamentType() != Tournament.TournamentType.DOUBLE_ELIMINATION) {
+        if (nonNull(request.name())) {
+            tournament.setName(request.name());
+        }
+        if (nonNull(request.description())) {
+            tournament.setDescription(request.description());
+        }
+        if (nonNull(request.tournamentType())) {
+            if (request.tournamentType() != TournamentType.SINGLE_ELIMINATION
+                    && request.tournamentType() != TournamentType.DOUBLE_ELIMINATION) {
                 throw new UnsupportedOperationException(
                         "Currently only single and double elimination tournaments are supported");
             }
             tournament.setTournamentType(request.tournamentType());
         }
-        if (request.maxParticipants() != null) tournament.setMaxParticipants(request.maxParticipants());
-        if (request.registrationStart() != null) tournament.setRegistrationStart(request.registrationStart());
-        if (request.registrationEnd() != null) tournament.setRegistrationEnd(request.registrationEnd());
-        if (request.startDate() != null) tournament.setStartDate(request.startDate());
-        if (request.settings() != null) tournament.setSettings(request.settings());
+        if (nonNull(request.maxParticipants())) {
+            tournament.setMaxParticipants(request.maxParticipants());
+        }
+        if (nonNull(request.registrationStart())) {
+            tournament.setRegistrationStart(request.registrationStart());
+        }
+        if (nonNull(request.registrationEnd())) {
+            tournament.setRegistrationEnd(request.registrationEnd());
+        }
+        if (nonNull(request.startDate())) {
+            tournament.setStartDate(request.startDate());
+        }
+        if (nonNull(request.settings())) {
+            tournament.setSettings(request.settings());
+        }
 
-        return tournamentRepository.save(tournament);
+        return TournamentMapper.toResponse(tournamentRepository.save(tournament));
     }
 
-    public Tournament getTournamentById(Long tournamentId) {
-        return tournamentRepository
-                .findByIdAndTenantId(tournamentId, TenantContext.requireTenantId())
-                .orElseThrow(() -> new EntityNotFoundException("Tournament not found with id: " + tournamentId));
+    public TournamentResponse getTournamentWithRegistrations(final Long tournamentId) {
+        return TournamentMapper.toResponse(getTournamentEntityWithRegistrations(tournamentId));
     }
 
-    public Tournament getTournamentWithRegistrations(Long tournamentId) {
-        return tournamentRepository
-                .findByIdWithRegistrations(tournamentId, TenantContext.requireTenantId())
-                .orElseThrow(() -> new EntityNotFoundException("Tournament not found with id: " + tournamentId));
-    }
-
-    public Page<TournamentSummaryDto> getTournamentSummaries(Pageable pageable) {
+    public Page<TournamentSummary> getTournamentSummaries(final Pageable pageable) {
         return tournamentRepository.findTournamentSummaries(TenantContext.requireTenantId(), pageable);
     }
 
-    public List<Tournament> getActiveTournaments() {
-        return tournamentRepository.findActiveTournaments(TenantContext.requireTenantId());
+    public List<TournamentResponse> getActiveTournaments() {
+        return tournamentRepository.findActiveTournaments(TenantContext.requireTenantId()).stream()
+                .map(TournamentMapper::toSummaryResponse)
+                .toList();
     }
 
-    public List<Tournament> getTournamentsForPlayer(Long playerId) {
-        return tournamentRepository.findTournamentsForPlayer(playerId, TenantContext.requireTenantId());
+    public List<TournamentResponse> getTournamentsForPlayer(final Long playerId) {
+        return tournamentRepository.findTournamentsForPlayer(playerId, TenantContext.requireTenantId()).stream()
+                .map(TournamentMapper::toSummaryResponse)
+                .toList();
     }
 
-    public void deleteTournament(Long tournamentId) {
-        final var tournament = getTournamentById(tournamentId);
+    public void deleteTournament(final Long tournamentId) {
+        final var tournament = getTournamentEntityById(tournamentId);
 
-        // Only allow deletion if tournament hasn't started
-        if (tournament.getStatus() == Tournament.TournamentStatus.IN_PROGRESS
-                || tournament.getStatus() == Tournament.TournamentStatus.COMPLETED) {
+        if (tournament.getStatus() == TournamentStatus.IN_PROGRESS
+                || tournament.getStatus() == TournamentStatus.COMPLETED) {
             throw new IllegalStateException("Cannot delete tournament that has started or completed");
         }
 
@@ -142,62 +154,59 @@ public class TournamentService {
         tournamentRepository.delete(tournament);
     }
 
-    // Tournament Status Management
-    public Tournament openRegistration(Long tournamentId) {
+    public TournamentResponse openRegistration(final Long tournamentId) {
         log.info("Opening registration for tournament: {}", tournamentId);
 
-        final var tournament = getTournamentById(tournamentId);
+        final var tournament = getTournamentEntityById(tournamentId);
         tournament.openRegistration();
 
-        return tournamentRepository.save(tournament);
+        return TournamentMapper.toSummaryResponse(tournamentRepository.save(tournament));
     }
 
-    public Tournament closeRegistration(Long tournamentId) {
+    public TournamentResponse closeRegistration(final Long tournamentId) {
         log.info("Closing registration for tournament: {}", tournamentId);
 
-        final var tournament = getTournamentById(tournamentId);
+        final var tournament = getTournamentEntityById(tournamentId);
         tournament.closeRegistration();
 
-        return tournamentRepository.save(tournament);
+        return TournamentMapper.toSummaryResponse(tournamentRepository.save(tournament));
     }
 
-    public Tournament startTournament(Long tournamentId) {
+    public TournamentResponse startTournament(final Long tournamentId) {
         log.info("Starting tournament: {}", tournamentId);
 
-        final var tournament = getTournamentWithRegistrations(tournamentId);
+        final var tournament = getTournamentEntityWithRegistrations(tournamentId);
 
         if (!tournament.canStart()) {
             throw new IllegalStateException(
                     "Tournament cannot be started. Check registration status and participant count.");
         }
 
-        // Generate bracket
         generateBracket(tournament);
 
         tournament.start();
-        return tournamentRepository.save(tournament);
+        return TournamentMapper.toSummaryResponse(tournamentRepository.save(tournament));
     }
 
-    public Tournament cancelTournament(Long tournamentId) {
+    public TournamentResponse cancelTournament(final Long tournamentId) {
         log.info("Cancelling tournament: {}", tournamentId);
 
-        final var tournament = getTournamentById(tournamentId);
+        final var tournament = getTournamentEntityById(tournamentId);
         tournament.cancel();
 
-        return tournamentRepository.save(tournament);
+        return TournamentMapper.toSummaryResponse(tournamentRepository.save(tournament));
     }
 
-    // Registration Management
-    public TournamentRegistration registerForTournament(Long tournamentId, TournamentRegistrationRequest request) {
+    public TournamentRegistrationResponse registerForTournament(
+            final Long tournamentId, final TournamentRegistrationRequest request) {
         log.info("Registering player {} for tournament {}", request.playerId(), tournamentId);
 
-        final var tournament = getTournamentById(tournamentId);
+        final var tournament = getTournamentEntityById(tournamentId);
 
         if (!tournament.canRegister()) {
             throw new IllegalStateException("Registration is not open for this tournament");
         }
 
-        // Check if player is already registered
         if (registrationRepository.isPlayerRegistered(tournamentId, request.playerId())) {
             throw new IllegalStateException("Player is already registered for this tournament");
         }
@@ -206,15 +215,13 @@ public class TournamentService {
                 .findByTenantIdAndId(TenantContext.requireTenantId(), request.playerId())
                 .orElseThrow(() -> new EntityNotFoundException("Player not found with id: " + request.playerId()));
 
-        TournamentRegistration registration;
-
+        final TournamentRegistration registration;
         if (request.isTeamRegistration()) {
             final var partner = playerRepository
                     .findByTenantIdAndId(TenantContext.requireTenantId(), request.partnerId())
                     .orElseThrow(
                             () -> new EntityNotFoundException("Partner not found with id: " + request.partnerId()));
 
-            // Check if partner is already registered
             if (registrationRepository.isPlayerRegistered(tournamentId, request.partnerId())) {
                 throw new IllegalStateException("Partner is already registered for this tournament");
             }
@@ -224,20 +231,20 @@ public class TournamentService {
             registration = new TournamentRegistration(tournament, player);
         }
 
-        return registrationRepository.save(registration);
+        return TournamentMapper.toRegistrationResponse(registrationRepository.save(registration));
     }
 
-    public void withdrawFromTournament(Long tournamentId, Long playerId) {
+    public void withdrawFromTournament(final Long tournamentId, final Long playerId) {
         log.info("Withdrawing player {} from tournament {}", playerId, tournamentId);
 
-        final var tournament = getTournamentById(tournamentId);
+        final var tournament = getTournamentEntityById(tournamentId);
 
         final var registration = registrationRepository
                 .findByTournamentIdAndPlayerId(tournamentId, playerId)
                 .orElseThrow(() -> new EntityNotFoundException("Registration not found"));
 
-        if (tournament.getStatus() == Tournament.TournamentStatus.IN_PROGRESS
-                || tournament.getStatus() == Tournament.TournamentStatus.COMPLETED) {
+        if (tournament.getStatus() == TournamentStatus.IN_PROGRESS
+                || tournament.getStatus() == TournamentStatus.COMPLETED) {
             throw new IllegalStateException("Cannot withdraw from tournament that has started or completed");
         }
 
@@ -245,114 +252,40 @@ public class TournamentService {
         registrationRepository.save(registration);
     }
 
-    public List<TournamentRegistration> getTournamentRegistrations(Long tournamentId) {
-        getTournamentById(tournamentId);
-        return registrationRepository.findByTournamentIdOrderBySeedAscRegistrationDateAsc(tournamentId);
+    public List<TournamentRegistrationResponse> getTournamentRegistrations(final Long tournamentId) {
+        getTournamentEntityById(tournamentId);
+        return registrationRepository.findByTournamentIdOrderBySeedAscRegistrationDateAsc(tournamentId).stream()
+                .map(TournamentMapper::toRegistrationResponse)
+                .toList();
     }
 
-    // Bracket and Match Management
-    private void generateBracket(Tournament tournament) {
-        log.info("Generating bracket for tournament: {}", tournament.getId());
-
-        final var activeRegistrations =
-                registrationRepository.findByTournamentIdAndStatusOrderBySeedAscRegistrationDateAsc(
-                        tournament.getId(), TournamentRegistration.RegistrationStatus.ACTIVE);
-
-        log.info("Found {} active registrations for tournament {}", activeRegistrations.size(), tournament.getId());
-        for (var reg : activeRegistrations) {
-            log.info("  Registration: {} (ID: {}, Status: {})", reg.getDisplayName(), reg.getId(), reg.getStatus());
-        }
-
-        if (activeRegistrations.isEmpty()) {
-            log.error("No active registrations found! Cannot generate bracket.");
-            throw new IllegalStateException("No active registrations found for tournament");
-        }
-
-        final var algorithm = getTournamentAlgorithm(tournament.getTournamentType());
-        final var matches = algorithm.generateBracket(tournament, activeRegistrations);
-
-        log.info("Algorithm generated {} matches", matches.size());
-        for (var match : matches) {
-            log.info(
-                    "  Match {}-{}: {} vs {}",
-                    match.getRoundNumber(),
-                    match.getMatchNumber(),
-                    match.getTeam1().getDisplayName(),
-                    match.getTeam2().getDisplayName());
-        }
-
-        // Save all matches
-        final var savedMatches = matchRepository.saveAll(matches);
-        log.info("Saved {} matches to database", savedMatches.size());
-
-        log.info("Generated {} matches for tournament {}", matches.size(), tournament.getId());
+    public List<TournamentMatchResponse> getTournamentMatches(final Long tournamentId) {
+        getTournamentEntityById(tournamentId);
+        return matchRepository.findByTournamentIdOrderByRoundNumberAscMatchNumberAsc(tournamentId).stream()
+                .map(TournamentMapper::toMatchResponse)
+                .toList();
     }
 
-    private TournamentAlgorithm getTournamentAlgorithm(Tournament.TournamentType type) {
-        return switch (type) {
-            case SINGLE_ELIMINATION -> singleEliminationAlgorithm;
-            case DOUBLE_ELIMINATION -> doubleEliminationAlgorithm;
-            default -> throw new UnsupportedOperationException("Tournament type not supported: " + type);
-        };
-    }
-
-    public List<TournamentMatch> getTournamentMatches(Long tournamentId) {
-        getTournamentById(tournamentId);
-        return matchRepository.findByTournamentIdOrderByRoundNumberAscMatchNumberAsc(tournamentId);
-    }
-
-    public List<biz.thonbecker.personal.foosball.platform.web.model.BracketViewDto> getBracketView(Long tournamentId) {
+    public List<BracketMatch> getBracketView(final Long tournamentId) {
         log.info("Fetching bracket view for tournament: {}", tournamentId);
-        getTournamentById(tournamentId);
+        getTournamentEntityById(tournamentId);
         final var bracket = matchRepository.findBracketView(tournamentId);
         log.info("Found {} matches in bracket for tournament {}", bracket.size(), tournamentId);
         return bracket;
     }
 
-    public TournamentMatch getMatchById(Long matchId) {
-        return matchRepository
-                .findByIdWithDetails(matchId, TenantContext.requireTenantId())
-                .orElseThrow(() -> new EntityNotFoundException("Match not found with id: " + matchId));
+    public TournamentMatchResponse getMatchById(final Long matchId) {
+        return TournamentMapper.toMatchResponse(getMatchEntityById(matchId));
     }
 
-    public TournamentMatch completeMatch(Long matchId, Long gameId) {
-        log.info("Completing match {} with game {}", matchId, gameId);
-
-        final var match = getMatchById(matchId);
-        final var game = gameRepository
-                .findByTenantIdAndId(TenantContext.requireTenantId(), gameId)
-                .orElseThrow(() -> new EntityNotFoundException("Game not found with id: " + gameId));
-
-        if (!match.canStart()) {
-            throw new IllegalStateException("Match is not ready to be completed");
-        }
-
-        match.complete(game);
-        matchRepository.save(match);
-
-        // Update standings
-        updateStandingsForMatch(match);
-
-        // Advance winner to next round
-        final var algorithm = getTournamentAlgorithm(match.getTournament().getTournamentType());
-        final var updatedMatches = algorithm.advanceWinner(match);
-        matchRepository.saveAll(updatedMatches);
-
-        // Check if tournament is complete
-        if (algorithm.isTournamentComplete(match.getTournament())) {
-            final var tournament = match.getTournament();
-            tournament.complete();
-            tournamentRepository.save(tournament);
-            log.info("Tournament {} completed", tournament.getId());
-        }
-
-        return match;
+    public TournamentMatchResponse completeMatch(final Long matchId, final Long gameId) {
+        return TournamentMapper.toMatchResponse(completeMatchEntity(matchId, gameId));
     }
 
-    public TournamentMatch recordWalkover(Long matchId, WalkoverRequest request) {
+    public TournamentMatchResponse recordWalkover(final Long matchId, final WalkoverRequest request) {
         log.info("Recording walkover for match {} with winner {}", matchId, request.winnerRegistrationId());
 
-        final var match = getMatchById(matchId);
+        final var match = getMatchEntityById(matchId);
         final var winner = registrationRepository
                 .findByIdAndTournamentTenantId(request.winnerRegistrationId(), TenantContext.requireTenantId())
                 .orElseThrow(() -> new EntityNotFoundException(
@@ -365,19 +298,18 @@ public class TournamentService {
         match.walkover(winner);
         matchRepository.save(match);
 
-        // Advance winner to next round
-        TournamentAlgorithm algorithm =
-                getTournamentAlgorithm(match.getTournament().getTournamentType());
-        List<TournamentMatch> updatedMatches = algorithm.advanceWinner(match);
+        final var algorithm = getTournamentAlgorithm(match.getTournament().getTournamentType());
+        final var updatedMatches = algorithm.advanceWinner(match);
         matchRepository.saveAll(updatedMatches);
 
-        return match;
+        return TournamentMapper.toMatchResponse(match);
     }
 
-    public TournamentMatch recordMatchScore(Long matchId, Integer team1Score, Integer team2Score) {
+    public TournamentMatchResponse recordMatchScore(
+            final Long matchId, final Integer team1Score, final Integer team2Score) {
         log.info("Recording score for match {}: {} - {}", matchId, team1Score, team2Score);
 
-        final var match = getMatchById(matchId);
+        final var match = getMatchEntityById(matchId);
 
         if (!match.canStart()) {
             throw new IllegalStateException("Match is not ready to have score recorded");
@@ -387,24 +319,113 @@ public class TournamentService {
             throw new IllegalArgumentException("Tournament matches cannot end in a tie");
         }
 
-        // Get the teams
-        final var team1 = match.getTeam1();
-        final var team2 = match.getTeam2();
-
-        // Create a game from the match
-        final var game = createGameFromMatch(team1, team2, team1Score, team2Score);
+        final var game = createGameFromMatch(match.getTeam1(), match.getTeam2(), team1Score, team2Score);
         gameRepository.save(game);
 
         log.info("Created game {} for match {}", game.getId(), matchId);
 
-        // Complete the match with the game
-        return completeMatch(matchId, game.getId());
+        return TournamentMapper.toMatchResponse(completeMatchEntity(matchId, game.getId()));
+    }
+
+    private Tournament getTournamentEntityById(final Long tournamentId) {
+        return tournamentRepository
+                .findByIdAndTenantId(tournamentId, TenantContext.requireTenantId())
+                .orElseThrow(() -> new EntityNotFoundException("Tournament not found with id: " + tournamentId));
+    }
+
+    private Tournament getTournamentEntityWithRegistrations(final Long tournamentId) {
+        return tournamentRepository
+                .findByIdWithRegistrations(tournamentId, TenantContext.requireTenantId())
+                .orElseThrow(() -> new EntityNotFoundException("Tournament not found with id: " + tournamentId));
+    }
+
+    private TournamentMatch getMatchEntityById(final Long matchId) {
+        return matchRepository
+                .findByIdWithDetails(matchId, TenantContext.requireTenantId())
+                .orElseThrow(() -> new EntityNotFoundException("Match not found with id: " + matchId));
+    }
+
+    private TournamentMatch completeMatchEntity(final Long matchId, final Long gameId) {
+        log.info("Completing match {} with game {}", matchId, gameId);
+
+        final var match = getMatchEntityById(matchId);
+        final var game = gameRepository
+                .findByTenantIdAndId(TenantContext.requireTenantId(), gameId)
+                .orElseThrow(() -> new EntityNotFoundException("Game not found with id: " + gameId));
+
+        if (!match.canStart()) {
+            throw new IllegalStateException("Match is not ready to be completed");
+        }
+
+        match.complete(game);
+        matchRepository.save(match);
+
+        updateStandingsForMatch(match);
+
+        final var algorithm = getTournamentAlgorithm(match.getTournament().getTournamentType());
+        final var updatedMatches = algorithm.advanceWinner(match);
+        matchRepository.saveAll(updatedMatches);
+
+        if (algorithm.isTournamentComplete(match.getTournament())) {
+            final var tournament = match.getTournament();
+            tournament.complete();
+            tournamentRepository.save(tournament);
+            log.info("Tournament {} completed", tournament.getId());
+        }
+
+        return match;
+    }
+
+    private void generateBracket(final Tournament tournament) {
+        log.info("Generating bracket for tournament: {}", tournament.getId());
+
+        final var activeRegistrations =
+                registrationRepository.findByTournamentIdAndStatusOrderBySeedAscRegistrationDateAsc(
+                        tournament.getId(), RegistrationStatus.ACTIVE);
+
+        log.info("Found {} active registrations for tournament {}", activeRegistrations.size(), tournament.getId());
+        for (final var reg : activeRegistrations) {
+            log.info("  Registration: {} (ID: {}, Status: {})", reg.getDisplayName(), reg.getId(), reg.getStatus());
+        }
+
+        if (activeRegistrations.isEmpty()) {
+            log.error("No active registrations found! Cannot generate bracket.");
+            throw new IllegalStateException("No active registrations found for tournament");
+        }
+
+        final var algorithm = getTournamentAlgorithm(tournament.getTournamentType());
+        final var matches = algorithm.generateBracket(tournament, activeRegistrations);
+
+        log.info("Algorithm generated {} matches", matches.size());
+        for (final var match : matches) {
+            log.info(
+                    "  Match {}-{}: {} vs {}",
+                    match.getRoundNumber(),
+                    match.getMatchNumber(),
+                    match.getTeam1().getDisplayName(),
+                    match.getTeam2().getDisplayName());
+        }
+
+        final var savedMatches = matchRepository.saveAll(matches);
+        log.info("Saved {} matches to database", savedMatches.size());
+
+        log.info("Generated {} matches for tournament {}", matches.size(), tournament.getId());
+    }
+
+    private TournamentAlgorithm getTournamentAlgorithm(final TournamentType type) {
+        return switch (type) {
+            case SINGLE_ELIMINATION -> singleEliminationAlgorithm;
+            case DOUBLE_ELIMINATION -> doubleEliminationAlgorithm;
+            default -> throw new UnsupportedOperationException("Tournament type not supported: " + type);
+        };
     }
 
     private Game createGameFromMatch(
-            TournamentRegistration team1, TournamentRegistration team2, Integer team1Score, Integer team2Score) {
+            final TournamentRegistration team1,
+            final TournamentRegistration team2,
+            final Integer team1Score,
+            final Integer team2Score) {
 
-        // For singles, duplicate the player in both slots
         final var whitePlayer1 = team1.getPlayer();
         final var whitePlayer2 = isNull(team1.getPartner()) ? team1.getPlayer() : team1.getPartner();
 
@@ -413,7 +434,6 @@ public class TournamentService {
 
         final var game = new Game(whitePlayer1, whitePlayer2, blackPlayer1, blackPlayer2);
 
-        // Determine winner from scores (scores no longer stored)
         if (team1Score > team2Score) {
             game.setWinner(Game.TeamColor.WHITE);
         } else if (team2Score > team1Score) {
@@ -425,8 +445,7 @@ public class TournamentService {
         return game;
     }
 
-    // Standings Management
-    private void updateStandingsForMatch(TournamentMatch match) {
+    private void updateStandingsForMatch(final TournamentMatch match) {
         if (!match.isCompleted()) {
             log.debug("Match {} is not completed or has no game, skipping standings update", match.getId());
             return;
@@ -438,7 +457,6 @@ public class TournamentService {
 
         log.info("Updating standings for match {} in tournament {}", match.getId(), tournament.getId());
 
-        // Get or create standings for both teams
         final var team1Standing = standingRepository
                 .findByTournamentIdAndRegistrationId(tournament.getId(), team1.getId())
                 .orElseGet(() -> {
@@ -453,21 +471,18 @@ public class TournamentService {
                     return standingRepository.save(standing);
                 });
 
-        // Update standings based on match result
         team1Standing.recordMatch(match);
         team2Standing.recordMatch(match);
 
-        // Save updated standings
         standingRepository.save(team1Standing);
         standingRepository.save(team2Standing);
 
-        // Recalculate positions for all standings in the tournament
         recalculateStandingPositions(tournament.getId());
 
         log.info("Successfully updated standings for match {}", match.getId());
     }
 
-    private void recalculateStandingPositions(Long tournamentId) {
+    private void recalculateStandingPositions(final Long tournamentId) {
         final var standings = standingRepository.findByTournamentIdOrderByPointsDesc(tournamentId);
 
         for (int i = 0; i < standings.size(); i++) {

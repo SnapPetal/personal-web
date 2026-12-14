@@ -1,11 +1,11 @@
 package biz.thonbecker.personal.trivia.platform.web;
 
-import biz.thonbecker.personal.trivia.api.QuizPlayerState;
-import biz.thonbecker.personal.trivia.api.QuizState;
-import biz.thonbecker.personal.trivia.api.QuizSummary;
 import biz.thonbecker.personal.trivia.domain.Player;
 import biz.thonbecker.personal.trivia.domain.Quiz;
 import biz.thonbecker.personal.trivia.domain.QuizDifficulty;
+import biz.thonbecker.personal.trivia.domain.QuizPlayerState;
+import biz.thonbecker.personal.trivia.domain.QuizState;
+import biz.thonbecker.personal.trivia.domain.QuizSummary;
 import biz.thonbecker.personal.trivia.platform.TriviaService;
 import java.security.Principal;
 import java.util.List;

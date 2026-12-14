@@ -1,5 +1,6 @@
 package biz.thonbecker.personal.foosball.platform.persistence;
 
+import biz.thonbecker.personal.foosball.domain.RegistrationStatus;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -17,7 +18,7 @@ public interface TournamentRegistrationRepository extends JpaRepository<Tourname
 
     // Find active registrations for a tournament
     List<TournamentRegistration> findByTournamentIdAndStatusOrderBySeedAscRegistrationDateAsc(
-            Long tournamentId, TournamentRegistration.RegistrationStatus status);
+            Long tournamentId, RegistrationStatus status);
 
     // Find registration by tournament and player
     Optional<TournamentRegistration> findByTournamentIdAndPlayerId(Long tournamentId, Long playerId);

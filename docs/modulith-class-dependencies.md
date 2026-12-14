@@ -45,11 +45,11 @@ flowchart LR
   subgraph Notification_Services["Notification Services"]
     biz_thonbecker_personal_notification_platform_CalendarService["CalendarService<br/>notification.platform"]
     biz_thonbecker_personal_notification_platform_EmailNotificationService["EmailNotificationService<br/>notification.platform"]
-    biz_thonbecker_personal_notification_api_EventLoggingListener["EventLoggingListener<br/>notification.api"]
-    biz_thonbecker_personal_notification_api_NotificationEventListener["NotificationEventListener<br/>notification.api"]
+    biz_thonbecker_personal_notification_platform_EventLoggingListener["EventLoggingListener<br/>notification.platform"]
+    biz_thonbecker_personal_notification_platform_NotificationEventListener["NotificationEventListener<br/>notification.platform"]
   end
   subgraph Shared_Infrastructure["Shared Infrastructure"]
-    biz_thonbecker_personal_shared_api_CorsOriginProperties["CorsOriginProperties<br/>shared.api"]
+    biz_thonbecker_personal_shared_api_AllowedCorsOrigins["AllowedCorsOrigins<br/>shared.api"]
     biz_thonbecker_personal_shared_api_FixedWindowRateLimiter["FixedWindowRateLimiter<br/>shared.api"]
     biz_thonbecker_personal_shared_api_Frame["Frame<br/>shared.api"]
     biz_thonbecker_personal_shared_api_ServerExceptionReportedEvent["ServerExceptionReportedEvent<br/>shared.api"]
@@ -62,7 +62,7 @@ flowchart LR
     biz_thonbecker_personal_skatetricks_api_SkatetricksAttemptVerifiedEvent["SkatetricksAttemptVerifiedEvent<br/>skatetricks.api"]
   end
   subgraph Tankgame["Tankgame"]
-    biz_thonbecker_personal_tankgame_web_TankGameRawWebSocketConfig["TankGameRawWebSocketConfig<br/>tankgame.web"]
+    biz_thonbecker_personal_tankgame_platform_web_TankGameRawWebSocketConfig["TankGameRawWebSocketConfig<br/>tankgame.platform.web"]
   end
   subgraph Trivia_Quiz["Trivia Quiz"]
     biz_thonbecker_personal_trivia_api_PlayerJoinedQuizEvent["PlayerJoinedQuizEvent<br/>trivia.api"]
@@ -85,7 +85,7 @@ flowchart LR
   biz_thonbecker_personal_landscape_platform_web_LandscapeController -->|"DEFAULT"| biz_thonbecker_personal_shared_api_FixedWindowRateLimiter
   biz_thonbecker_personal_skatetricks_platform_web_SkateTricksController -->|"DEFAULT"| biz_thonbecker_personal_shared_api_FixedWindowRateLimiter
   biz_thonbecker_personal_skatetricks_platform_web_SkateTricksWebSocketController -->|"DEFAULT"| biz_thonbecker_personal_shared_api_FixedWindowRateLimiter
-  biz_thonbecker_personal_tankgame_web_TankGameRawWebSocketConfig -->|"DEFAULT, USES_COMPONENT"| biz_thonbecker_personal_shared_api_CorsOriginProperties
+  biz_thonbecker_personal_tankgame_platform_web_TankGameRawWebSocketConfig -->|"DEFAULT, USES_COMPONENT"| biz_thonbecker_personal_shared_api_AllowedCorsOrigins
   biz_thonbecker_personal_analytics_platform_service_PostHogEventListener -->|"DEFAULT, EVENT_LISTENER"| biz_thonbecker_personal_booking_api_BookingAvailabilityViewedEvent
   biz_thonbecker_personal_analytics_platform_service_PostHogEventListener -->|"DEFAULT, EVENT_LISTENER"| biz_thonbecker_personal_booking_api_BookingCancelledEvent
   biz_thonbecker_personal_analytics_platform_service_PostHogEventListener -->|"DEFAULT, EVENT_LISTENER"| biz_thonbecker_personal_booking_api_BookingCreatedEvent
@@ -129,17 +129,17 @@ flowchart LR
   biz_thonbecker_personal_notification_platform_CalendarService -->|"DEFAULT"| biz_thonbecker_personal_booking_api_BookingCreatedEvent
   biz_thonbecker_personal_notification_platform_EmailNotificationService -->|"DEFAULT"| biz_thonbecker_personal_booking_api_BookingCancelledEvent
   biz_thonbecker_personal_notification_platform_EmailNotificationService -->|"DEFAULT"| biz_thonbecker_personal_booking_api_BookingCreatedEvent
-  biz_thonbecker_personal_notification_api_NotificationEventListener -->|"DEFAULT, EVENT_LISTENER"| biz_thonbecker_personal_booking_api_BookingCancelledEvent
-  biz_thonbecker_personal_notification_api_NotificationEventListener -->|"DEFAULT, EVENT_LISTENER"| biz_thonbecker_personal_booking_api_BookingCreatedEvent
-  biz_thonbecker_personal_notification_api_EventLoggingListener -->|"DEFAULT, EVENT_LISTENER"| biz_thonbecker_personal_foosball_api_GameRecordedEvent
-  biz_thonbecker_personal_notification_api_EventLoggingListener -->|"DEFAULT, EVENT_LISTENER"| biz_thonbecker_personal_foosball_api_PlayerCreatedEvent
-  biz_thonbecker_personal_notification_api_EventLoggingListener -->|"DEFAULT, EVENT_LISTENER"| biz_thonbecker_personal_trivia_api_PlayerJoinedQuizEvent
-  biz_thonbecker_personal_notification_api_EventLoggingListener -->|"DEFAULT, EVENT_LISTENER"| biz_thonbecker_personal_trivia_api_QuizCompletedEvent
-  biz_thonbecker_personal_notification_api_EventLoggingListener -->|"DEFAULT, EVENT_LISTENER"| biz_thonbecker_personal_trivia_api_QuizStartedEvent
+  biz_thonbecker_personal_notification_platform_NotificationEventListener -->|"DEFAULT, EVENT_LISTENER"| biz_thonbecker_personal_booking_api_BookingCancelledEvent
+  biz_thonbecker_personal_notification_platform_NotificationEventListener -->|"DEFAULT, EVENT_LISTENER"| biz_thonbecker_personal_booking_api_BookingCreatedEvent
+  biz_thonbecker_personal_notification_platform_EventLoggingListener -->|"DEFAULT, EVENT_LISTENER"| biz_thonbecker_personal_foosball_api_GameRecordedEvent
+  biz_thonbecker_personal_notification_platform_EventLoggingListener -->|"DEFAULT, EVENT_LISTENER"| biz_thonbecker_personal_foosball_api_PlayerCreatedEvent
+  biz_thonbecker_personal_notification_platform_EventLoggingListener -->|"DEFAULT, EVENT_LISTENER"| biz_thonbecker_personal_trivia_api_PlayerJoinedQuizEvent
+  biz_thonbecker_personal_notification_platform_EventLoggingListener -->|"DEFAULT, EVENT_LISTENER"| biz_thonbecker_personal_trivia_api_QuizCompletedEvent
+  biz_thonbecker_personal_notification_platform_EventLoggingListener -->|"DEFAULT, EVENT_LISTENER"| biz_thonbecker_personal_trivia_api_QuizStartedEvent
   biz_thonbecker_personal_notification_platform_EmailNotificationService -->|"DEFAULT"| biz_thonbecker_personal_user_api_UserLoginLinkRequestedEvent
-  biz_thonbecker_personal_notification_api_EventLoggingListener -->|"DEFAULT, EVENT_LISTENER"| biz_thonbecker_personal_user_api_UserLoginEvent
-  biz_thonbecker_personal_notification_api_EventLoggingListener -->|"DEFAULT, EVENT_LISTENER"| biz_thonbecker_personal_user_api_UserProfileUpdatedEvent
-  biz_thonbecker_personal_notification_api_EventLoggingListener -->|"DEFAULT, EVENT_LISTENER"| biz_thonbecker_personal_user_api_UserRegisteredEvent
-  biz_thonbecker_personal_notification_api_NotificationEventListener -->|"DEFAULT, EVENT_LISTENER"| biz_thonbecker_personal_user_api_UserLoginLinkRequestedEvent
+  biz_thonbecker_personal_notification_platform_EventLoggingListener -->|"DEFAULT, EVENT_LISTENER"| biz_thonbecker_personal_user_api_UserLoginEvent
+  biz_thonbecker_personal_notification_platform_EventLoggingListener -->|"DEFAULT, EVENT_LISTENER"| biz_thonbecker_personal_user_api_UserProfileUpdatedEvent
+  biz_thonbecker_personal_notification_platform_EventLoggingListener -->|"DEFAULT, EVENT_LISTENER"| biz_thonbecker_personal_user_api_UserRegisteredEvent
+  biz_thonbecker_personal_notification_platform_NotificationEventListener -->|"DEFAULT, EVENT_LISTENER"| biz_thonbecker_personal_user_api_UserLoginLinkRequestedEvent
 ```
 

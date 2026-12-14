@@ -116,6 +116,6 @@
  */
 @org.springframework.modulith.ApplicationModule(
         displayName = "Foosball",
-        allowedDependencies = {"shared"})
+        allowedDependencies = {})
 @org.jspecify.annotations.NullMarked
 package biz.thonbecker.personal.foosball;

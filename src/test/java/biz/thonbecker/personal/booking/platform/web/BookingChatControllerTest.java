@@ -12,8 +12,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
-import biz.thonbecker.personal.booking.api.BookingType;
-import biz.thonbecker.personal.booking.api.TimeSlot;
+import biz.thonbecker.personal.booking.domain.BookingType;
+import biz.thonbecker.personal.booking.domain.TimeSlot;
 import biz.thonbecker.personal.booking.platform.BookingService;
 import biz.thonbecker.personal.booking.platform.web.model.BookingChatSlotButton;
 import java.time.Clock;

@@ -1,5 +1,7 @@
 package biz.thonbecker.personal.foosball.platform.persistence;
 
+import biz.thonbecker.personal.foosball.domain.BracketType;
+import biz.thonbecker.personal.foosball.domain.MatchStatus;
 import biz.thonbecker.personal.foosball.platform.tenant.TenantAssignmentListener;
 import com.fasterxml.jackson.annotation.JsonBackReference;
 import jakarta.persistence.*;
@@ -89,23 +91,6 @@ public class TournamentMatch {
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
-
-    // Enums
-    public enum MatchStatus {
-        PENDING, // Match created but not ready to play
-        READY, // Both teams assigned, ready to play
-        IN_PROGRESS, // Game is being played
-        COMPLETED, // Match finished
-        WALKOVER, // One team didn't show up
-        CANCELLED // Match cancelled
-    }
-
-    public enum BracketType {
-        MAIN, // Main bracket (winners bracket in double elimination)
-        LOSERS, // Losers bracket in double elimination
-        CONSOLATION, // Consolation matches
-        PLAYOFF // Playoff matches for positioning
-    }
 
     // Constructors
     public TournamentMatch(Tournament tournament, Integer roundNumber, Integer matchNumber) {

@@ -1,34 +1,24 @@
 package biz.thonbecker.personal.foosball.platform.web.model;
 
-import biz.thonbecker.personal.foosball.platform.persistence.TournamentRegistration;
+import biz.thonbecker.personal.foosball.domain.RegistrationStatus;
 import java.time.Instant;
+import org.jspecify.annotations.Nullable;
 
 public record TournamentRegistrationResponse(
         Long id,
         Long tournamentId,
         String tournamentName,
         String playerName,
-        String partnerName,
-        String teamName,
+        @Nullable String partnerName,
+        @Nullable String teamName,
         String displayName,
         Instant registrationDate,
-        Integer seed,
-        TournamentRegistration.RegistrationStatus status,
+        @Nullable Integer seed,
+        RegistrationStatus status,
         boolean isTeam,
         boolean isActive) {
-    public static TournamentRegistrationResponse fromEntity(TournamentRegistration registration) {
-        return new TournamentRegistrationResponse(
-                registration.getId(),
-                registration.getTournament().getId(),
-                registration.getTournament().getName(),
-                registration.getPlayer().getName(),
-                registration.getPartner() != null ? registration.getPartner().getName() : null,
-                registration.getTeamName(),
-                registration.getDisplayName(),
-                registration.getRegistrationDate(),
-                registration.getSeed(),
-                registration.getStatus(),
-                registration.isTeam(),
-                registration.isActive());
+
+    public String getDisplayName() {
+        return displayName;
     }
 }

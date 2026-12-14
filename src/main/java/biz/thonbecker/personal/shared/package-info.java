@@ -47,5 +47,7 @@
  *
  * @since 1.0
  */
-@org.springframework.modulith.ApplicationModule(displayName = "Shared Infrastructure")
+@org.springframework.modulith.ApplicationModule(
+        displayName = "Shared Infrastructure",
+        allowedDependencies = {})
 package biz.thonbecker.personal.shared;

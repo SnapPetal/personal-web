@@ -1,6 +1,7 @@
 package biz.thonbecker.personal.landscape.platform;
 
 import biz.thonbecker.personal.landscape.api.*;
+import biz.thonbecker.personal.landscape.domain.*;
 import biz.thonbecker.personal.landscape.domain.exceptions.PlanNotFoundException;
 import biz.thonbecker.personal.landscape.platform.persistence.*;
 import biz.thonbecker.personal.landscape.platform.service.LandscapeAiService;

@@ -1,9 +1,9 @@
 package biz.thonbecker.personal.landscape.platform.service;
 
-import biz.thonbecker.personal.landscape.api.HardinessZone;
-import biz.thonbecker.personal.landscape.api.LightRequirement;
-import biz.thonbecker.personal.landscape.api.PlantInfo;
-import biz.thonbecker.personal.landscape.api.WaterRequirement;
+import biz.thonbecker.personal.landscape.domain.HardinessZone;
+import biz.thonbecker.personal.landscape.domain.LightRequirement;
+import biz.thonbecker.personal.landscape.domain.PlantInfo;
+import biz.thonbecker.personal.landscape.domain.WaterRequirement;
 import biz.thonbecker.personal.landscape.domain.exceptions.PlantApiException;
 import biz.thonbecker.personal.landscape.platform.client.PerenualPlantHttpClient;
 import biz.thonbecker.personal.landscape.platform.client.model.PerenualPlant;

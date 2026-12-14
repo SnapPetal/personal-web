@@ -104,32 +104,32 @@ public class UserService {
     }
 
     @Transactional
-    public UserProfile updateUserProfile(UserProfile profile) {
-        if (profile.getUserId() == null) {
+    public UserProfile updateUserProfile(final UserProfile profile) {
+        if (java.util.Objects.isNull(profile.userId())) {
             throw new IllegalArgumentException("User ID cannot be null");
         }
 
-        UserProfileEntity entity = userProfileRepository
-                .findById(profile.getUserId())
-                .orElseThrow(() -> new IllegalArgumentException("User profile not found: " + profile.getUserId()));
+        final var entity = userProfileRepository
+                .findById(profile.userId())
+                .orElseThrow(() -> new IllegalArgumentException("User profile not found: " + profile.userId()));
 
-        entity.setDisplayName(profile.getDisplayName());
-        entity.setAvatarUrl(profile.getAvatarUrl());
-        entity.setBio(profile.getBio());
+        entity.setDisplayName(profile.displayName());
+        entity.setAvatarUrl(profile.avatarUrl());
+        entity.setBio(profile.bio());
 
-        if (profile.getPreferences() != null) {
-            entity.setEmailNotifications(profile.getPreferences().isEmailNotifications());
-            entity.setPushNotifications(profile.getPreferences().isPushNotifications());
-            entity.setTimezone(profile.getPreferences().getTimezone());
-            entity.setLanguage(profile.getPreferences().getLanguage());
+        if (java.util.Objects.nonNull(profile.preferences())) {
+            entity.setEmailNotifications(profile.preferences().emailNotifications());
+            entity.setPushNotifications(profile.preferences().pushNotifications());
+            entity.setTimezone(profile.preferences().timezone());
+            entity.setLanguage(profile.preferences().language());
         }
 
-        UserProfileEntity saved = userProfileRepository.save(entity);
-        log.info("User profile updated: {}", profile.getUserId());
+        final var saved = userProfileRepository.save(entity);
+        log.info("User profile updated: {}", profile.userId());
 
         // Publish event
         eventPublisher.publishEvent(
-                new UserProfileUpdatedEvent(profile.getUserId(), profile.getDisplayName(), Instant.now()));
+                new UserProfileUpdatedEvent(profile.userId(), profile.displayName(), Instant.now()));
 
         return toUserProfile(saved);
     }
