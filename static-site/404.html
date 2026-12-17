@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Page not found — Thon Becker.">
+    <meta name="color-scheme" content="light dark">
+    <style>
+        html { color-scheme: light dark; background-color: #ffffff; color: #212529; }
+        @media (prefers-color-scheme: dark) {
+            html { background-color: #212529; color: #f8f9fa; }
+        }
+    </style>
+    <script>
+        (function () {
+            var media = window.matchMedia("(prefers-color-scheme: dark)");
+            function applyTheme() {
+                document.documentElement.setAttribute("data-bs-theme", media.matches ? "dark" : "light");
+            }
+            applyTheme();
+            if (typeof media.addEventListener === "function") media.addEventListener("change", applyTheme);
+        })();
+    </script>
+    <link rel="stylesheet" href="/site.css?v=bdcec50a4d2b">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="search" type="application/opensearchdescription+xml" title="Thon Search" href="/opensearch.xml">
+    <title>Page Not Found — Thon Becker</title>
+</head>
+<body>
+<a class="skip-link" href="#top">Skip to content</a>
+<header class="site-header">
+    <a class="brand" href="/">Thon Becker</a>
+    <nav aria-label="Primary navigation"><a class="site-nav-link" href="/">Home</a><a class="site-nav-link" href="https://booking.thonbecker.biz/booking">Book a meeting</a></nav>
+</header>
+<main class="essay" id="top">
+    <section class="essay-hero">
+        <p class="eyebrow">404</p>
+        <h1 class="page-title">Page not found</h1>
+        <p>The page you requested does not exist or may have moved.</p>
+        <div class="actions">
+            <a class="button" href="/">Back to home</a>
+            <a class="text-link" href="https://booking.thonbecker.biz/booking">Book a meeting ↗</a>
+        </div>
+    </section>
+</main>
+<footer><a class="brand" href="/">Thon Becker</a><span>© 2025-2026 Thon Becker. All rights reserved.</span></footer>
+</body>
+</html>
