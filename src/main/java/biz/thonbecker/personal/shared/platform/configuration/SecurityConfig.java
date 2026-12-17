@@ -61,7 +61,7 @@ public class SecurityConfig {
                         .authenticated()
                         .requestMatchers("/booking/admin/**")
                         .hasRole("ADMIN")
-                        .requestMatchers("/actuator/health", "/actuator/info")
+                        .requestMatchers("/actuator/health", "/actuator/health/readiness", "/actuator/info")
                         .permitAll()
                         .requestMatchers("/actuator/**")
                         .hasRole("ADMIN")
