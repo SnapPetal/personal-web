@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -72,6 +73,16 @@ class SecurityConfigTest {
         mockMvc.perform(get("/actuator/health")).andExpect(status().isOk());
         mockMvc.perform(get("/actuator/info")).andExpect(status().isOk());
         mockMvc.perform(get("/api/experience/count")).andExpect(status().isOk());
+        mockMvc.perform(get("/opensearch.xml"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(OpenSearchConfig.OPENSEARCH_DESCRIPTION_XML))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("<ShortName>Thon Search</ShortName>")))
+                .andExpect(content()
+                        .string(org.hamcrest.Matchers.containsString(
+                                "https://search.thonbecker.biz/search?q={searchTerms}")))
+                .andExpect(content()
+                        .string(org.hamcrest.Matchers.containsString(
+                                "https://search.thonbecker.biz/autocompleter?q={searchTerms}")));
     }
 
     @Test
@@ -94,7 +105,7 @@ class SecurityConfigTest {
     @Configuration
     @EnableWebMvc
     @EnableWebSecurity
-    @Import(SecurityConfig.class)
+    @Import({SecurityConfig.class, OpenSearchConfig.class})
     static class TestAppConfig {
 
         @Bean

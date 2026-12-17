@@ -183,6 +183,27 @@ class StaticSiteBrowserTest {
         assertTrue(browserErrors.isEmpty(), () -> "Browser errors: " + browserErrors);
     }
 
+    @Test
+    void pagesAdvertiseOpenSearchDescriptor() {
+        final var page = newPage(1280, 900);
+
+        for (final var path : List.of("/", "/religious-freedom", "/privacy")) {
+            page.navigate(baseUrl + path, new Page.NavigateOptions().setWaitUntil(WaitUntilState.NETWORKIDLE));
+            final var link = page.locator("head link[rel='search'][type='application/opensearchdescription+xml']");
+            assertTrue(link.count() == 1, () -> "Expected OpenSearch link on " + path);
+            assertTrue(Objects.equals("Thon Search", link.getAttribute("title")));
+            assertTrue(Objects.equals("/opensearch.xml", link.getAttribute("href")));
+        }
+
+        final var response = page.request().get(baseUrl + "/opensearch.xml");
+        assertTrue(response.ok());
+        assertTrue(response.headers().get("content-type").contains("application/opensearchdescription+xml"));
+        final var xml = response.text();
+        assertTrue(xml.contains("https://search.thonbecker.biz/search?q={searchTerms}"));
+        assertTrue(xml.contains("https://search.thonbecker.biz/autocompleter?q={searchTerms}"));
+        assertTrue(browserErrors.isEmpty(), () -> "Browser errors: " + browserErrors);
+    }
+
     private static void assertHeaderUsesTextColor(final Page page, final String color) {
         assertTrue(Objects.equals(
                 page.locator(".site-header .brand").evaluate("element => getComputedStyle(element).color"), color));
@@ -276,9 +297,12 @@ class StaticSiteBrowserTest {
                     "text/css; charset=UTF-8");
         }
 
-        final var relativePath = path.equals("/")
-                ? "index.html"
-                : path.equals("/religious-freedom") ? "religious-freedom.html" : path.substring(1);
+        final var relativePath = switch (path) {
+            case "/" -> "index.html";
+            case "/religious-freedom" -> "religious-freedom.html";
+            case "/privacy" -> "privacy.html";
+            default -> path.substring(1);
+        };
         final var root = path.startsWith("/images/") ? STATIC_IMAGES : STATIC_SITE;
         final var relativeFile =
                 path.startsWith("/images/") ? relativePath.substring("images/".length()) : relativePath;
@@ -293,6 +317,9 @@ class StaticSiteBrowserTest {
     }
 
     private static String contentType(final Path file) {
+        if ("opensearch.xml".equals(file.getFileName().toString())) {
+            return "application/opensearchdescription+xml; charset=UTF-8";
+        }
         return Map.of(
                         ".css", "text/css; charset=UTF-8",
                         ".html", "text/html; charset=UTF-8",

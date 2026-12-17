@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/"
+                       xmlns:moz="http://www.mozilla.org/2006/browser/search/">
+  <ShortName>Thon Search</ShortName>
+  <LongName>Thon Becker Search</LongName>
+  <Description>Search the web with Thon Becker Search</Description>
+  <InputEncoding>UTF-8</InputEncoding>
+  <OutputEncoding>UTF-8</OutputEncoding>
+  <Image width="16" height="16" type="image/png">https://thonbecker.biz/favicon-16x16.png</Image>
+  <Image width="32" height="32" type="image/png">https://thonbecker.biz/favicon-32x32.png</Image>
+  <Image width="16" height="16" type="image/x-icon">https://thonbecker.biz/favicon.ico</Image>
+  <Url type="text/html" method="get" template="https://search.thonbecker.biz/search?q={searchTerms}"/>
+  <Url type="application/x-suggestions+json" method="get" template="https://search.thonbecker.biz/autocompleter?q={searchTerms}"/>
+  <Url type="application/opensearchdescription+xml" rel="self" template="https://thonbecker.biz/opensearch.xml"/>
+  <moz:SearchForm>https://search.thonbecker.biz/</moz:SearchForm>
+</OpenSearchDescription>

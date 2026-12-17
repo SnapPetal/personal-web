@@ -101,6 +101,7 @@ public class SecurityConfig {
                                 "/apple-touch-icon.png",
                                 "/android-chrome-*.png",
                                 "/site.webmanifest",
+                                "/opensearch.xml",
                                 "/robots.txt",
                                 "/sitemap.xml",
                                 "/error")
