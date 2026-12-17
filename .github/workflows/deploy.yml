@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -111,6 +111,7 @@ jobs:
           cp src/main/resources/static/site.webmanifest site/site.webmanifest
           cp src/main/resources/static/opensearch.xml site/opensearch.xml
           test -f site/index.html
+          test -f site/404.html
           test -f site/site-header.css
           test -f site/tankgame/index.html
           test -f site/images/profile.png
@@ -216,14 +217,81 @@ jobs:
           aws-region: ${{ env.AWS_REGION }}
           role-session-name: personalweb-jar-release
 
-      - name: Upload jar and checksum
+      - name: Upload versioned jar and manifest
         run: |
           set -euo pipefail
-          aws s3 cp personal-web.jar "s3://${RELEASE_BUCKET}/personal-web.jar" \
+          sha=$(cat personal-web.sha256)
+          key="releases/${GITHUB_SHA}/personal-web.jar"
+          aws s3 cp personal-web.jar "s3://${RELEASE_BUCKET}/${key}" \
             --content-type application/java-archive \
             --cache-control "no-store" \
             --only-show-errors
-          aws s3 cp personal-web.sha256 "s3://${RELEASE_BUCKET}/personal-web.sha256" \
-            --content-type text/plain \
-            --cache-control "no-store" \
-            --only-show-errors
+          printf '{"key":"%s","sha256":"%s"}\n' "$key" "$sha" \
+            | aws s3 cp - "s3://${RELEASE_BUCKET}/current.json" \
+              --content-type application/json \
+              --cache-control "no-store" \
+              --only-show-errors
+
+      - name: Trigger synchronous deploy via SSM
+        run: |
+          set -euo pipefail
+          instance_id=$(aws ssm describe-instance-information \
+            --region "${AWS_REGION}" \
+            --filters "Key=tag:Name,Values=personal-web" "Key=tag:HomewebSsmHost,Values=yes" \
+            --query 'InstanceInformationList[?PingStatus==`Online`].InstanceId | [0]' \
+            --output text)
+          if [ -z "$instance_id" ] || [ "$instance_id" = "None" ] || [[ "$instance_id" != mi-* ]]; then
+            echo "No online SSM hybrid node found for personal-web (got: ${instance_id:-empty})" >&2
+            exit 1
+          fi
+          command_id=$(aws ssm send-command \
+            --region "${AWS_REGION}" \
+            --document-name Homeweb-PersonalWebDeploy \
+            --instance-ids "$instance_id" \
+            --comment "Deploy PersonalWeb ${GITHUB_SHA}" \
+            --query "Command.CommandId" \
+            --output text)
+          echo "Sent Homeweb-PersonalWebDeploy (${command_id}) to ${instance_id}"
+          status=""
+          for attempt in $(seq 1 60); do
+            set +e
+            status=$(aws ssm get-command-invocation \
+              --region "${AWS_REGION}" \
+              --command-id "$command_id" \
+              --instance-id "$instance_id" \
+              --query "Status" \
+              --output text 2>/dev/null)
+            rc=$?
+            set -e
+            if [ "$rc" -ne 0 ]; then
+              status="Pending"
+            fi
+            case "$status" in
+              Success)
+                echo "Deploy succeeded on ${instance_id}"
+                aws ssm get-command-invocation \
+                  --region "${AWS_REGION}" \
+                  --command-id "$command_id" \
+                  --instance-id "$instance_id" \
+                  --query "StandardOutputContent" \
+                  --output text
+                exit 0
+                ;;
+              Failed|Cancelled|TimedOut|Cancelling)
+                echo "Deploy ${status} on ${instance_id}" >&2
+                aws ssm get-command-invocation \
+                  --region "${AWS_REGION}" \
+                  --command-id "$command_id" \
+                  --instance-id "$instance_id" \
+                  --output text >&2
+                exit 1
+                ;;
+              *)
+                if [ "$attempt" -eq 60 ]; then
+                  echo "Timed out waiting for ${command_id} (last status ${status})" >&2
+                  exit 1
+                fi
+                sleep 5
+                ;;
+            esac
+          done
