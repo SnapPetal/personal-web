@@ -302,3 +302,27 @@ jobs:
                 ;;
             esac
           done
+
+      - name: Prune old release jars
+        run: |
+          set -euo pipefail
+          active_key="releases/${GITHUB_SHA}/personal-web.jar"
+          keys_json=$(aws s3api list-objects-v2 \
+            --bucket "${RELEASE_BUCKET}" \
+            --prefix "releases/" \
+            --query 'sort_by(Contents || `[]`, &LastModified)[].Key' \
+            --output json)
+          printf '%s' "$keys_json" | python3 - "$active_key" <<'PY' | while IFS= read -r stale_key; do
+          import json, sys
+          active_key = sys.argv[1]
+          keys = [k for k in json.load(sys.stdin) if isinstance(k, str) and k.startswith("releases/")]
+          keep = set(keys[-5:])
+          keep.add(active_key)
+          for key in keys:
+              if key not in keep:
+                  print(key)
+          PY
+            [ -n "$stale_key" ] || continue
+            echo "Pruning old release ${stale_key}"
+            aws s3 rm "s3://${RELEASE_BUCKET}/${stale_key}" --only-show-errors
+          done
