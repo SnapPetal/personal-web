@@ -312,10 +312,10 @@ jobs:
             --prefix "releases/" \
             --query 'sort_by(Contents || `[]`, &LastModified)[].Key' \
             --output json)
-          printf '%s' "$keys_json" | python3 - "$active_key" <<'PY' | while IFS= read -r stale_key; do
-          import json, sys
+          KEYS_JSON="$keys_json" python3 - "$active_key" <<'PY' | while IFS= read -r stale_key; do
+          import json, os, sys
           active_key = sys.argv[1]
-          keys = [k for k in json.load(sys.stdin) if isinstance(k, str) and k.startswith("releases/")]
+          keys = [k for k in json.loads(os.environ["KEYS_JSON"]) if isinstance(k, str) and k.startswith("releases/")]
           keep = set(keys[-5:])
           keep.add(active_key)
           for key in keys:
