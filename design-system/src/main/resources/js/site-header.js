@@ -79,6 +79,26 @@
       container.appendChild(flake);
     }
 
+    const driftSvg = document.createElementNS(
+      "http://www.w3.org/2000/svg",
+      "svg"
+    );
+    driftSvg.setAttribute("class", "snow-drift");
+    driftSvg.setAttribute("aria-hidden", "true");
+    driftSvg.setAttribute("viewBox", "0 0 1200 12");
+    driftSvg.setAttribute("preserveAspectRatio", "none");
+
+    const driftPath = document.createElementNS(
+      "http://www.w3.org/2000/svg",
+      "path"
+    );
+    driftPath.setAttribute(
+      "d",
+      "M0,12 C50,10 100,7 150,9 C200,11 250,5 300,7 C350,9 400,4 450,6 C500,8 550,11 600,9 C650,7 700,3 750,5 C800,7 850,10 900,8 C950,6 1000,4 1050,7 C1100,10 1150,8 1200,9 L1200,12 Z"
+    );
+    driftSvg.appendChild(driftPath);
+    container.appendChild(driftSvg);
+
     header.prepend(container);
   };
 
