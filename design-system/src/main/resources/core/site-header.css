@@ -187,6 +187,7 @@ h1.page-title {
     transform-origin: bottom;
     width: 100%;
     will-change: transform, opacity;
+    z-index: 0;
 }
 
 .snow-drift path {
@@ -220,6 +221,12 @@ h1.page-title {
 @media (prefers-reduced-motion: reduce) {
     .site-header-snow {
         display: none;
+    }
+
+    .snow-drift {
+        animation: none;
+        opacity: 1;
+        transform: scaleY(1);
     }
 }
 
