@@ -120,6 +120,67 @@ h1.page-title {
     }
 }
 
+/* Elevate interactive controls above the snow decoration layer */
+.site-header .brand,
+.site-header .menu-toggle,
+#primary-navigation {
+    position: relative;
+    z-index: 1;
+}
+
+/* Decorative snow container – confined to the header with overflow: hidden */
+.site-header-snow {
+    overflow: hidden;
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+}
+
+.snowflake {
+    animation: snowfall var(--snow-dur, 5s) var(--snow-delay, 0s) linear infinite;
+    background: rgb(100 160 220 / 40%);
+    border-radius: 50%;
+    height: var(--snow-size, 3px);
+    left: var(--snow-x, 50%);
+    position: absolute;
+    top: -4px;
+    width: var(--snow-size, 3px);
+    will-change: transform, opacity;
+}
+
+@keyframes snowfall {
+    0% {
+        opacity: 0;
+        transform: translateY(0) translateX(0);
+    }
+
+    8% {
+        opacity: 0.85;
+    }
+
+    90% {
+        opacity: 0.6;
+    }
+
+    100% {
+        opacity: 0;
+        transform: translateY(84px) translateX(var(--snow-drift, 8px));
+    }
+}
+
+@media (prefers-color-scheme: dark) {
+    .snowflake {
+        background: rgb(200 220 255 / 55%);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .site-header-snow {
+        display: none;
+    }
+}
+
 @media (width <= 760px) {
     .site-header {
         width: 100%;
