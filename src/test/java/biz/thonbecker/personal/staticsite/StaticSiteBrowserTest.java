@@ -184,6 +184,16 @@ class StaticSiteBrowserTest {
     }
 
     @Test
+    void notFoundPageHasNoindexRobotsMetaTag() {
+        final var page = newPage(1280, 900);
+
+        page.navigate(baseUrl + "/404.html", new Page.NavigateOptions().setWaitUntil(WaitUntilState.DOMCONTENTLOADED));
+        final var robots = page.locator("head meta[name='robots']");
+        assertTrue(robots.count() == 1, "Expected a robots meta tag on 404.html");
+        assertTrue(Objects.equals("noindex", robots.getAttribute("content")));
+    }
+
+    @Test
     void pagesAdvertiseOpenSearchDescriptor() {
         final var page = newPage(1280, 900);
 
