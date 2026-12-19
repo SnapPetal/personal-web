@@ -87,7 +87,6 @@
     driftSvg.setAttribute("aria-hidden", "true");
     driftSvg.setAttribute("viewBox", "0 0 1200 12");
     driftSvg.setAttribute("preserveAspectRatio", "none");
-    driftSvg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
 
     const driftPath = document.createElementNS(
       "http://www.w3.org/2000/svg",

@@ -222,12 +222,6 @@ h1.page-title {
     .site-header-snow {
         display: none;
     }
-
-    .snow-drift {
-        animation: none;
-        opacity: 1;
-        transform: scaleY(1);
-    }
 }
 
 @media (width <= 760px) {
