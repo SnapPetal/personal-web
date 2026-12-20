@@ -1,12 +1,49 @@
+/*
+ * Seasonal header snow (issue #400).
+ * SYNC: this file exists in two identical copies —
+ *   design-system/src/main/resources/js/snow.js (WebJar / Spring app)
+ *   static-site/snow.js (static site, copied verbatim at deploy)
+ * There is no build step that generates one from the other, so any edit
+ * must be applied to BOTH copies byte-for-byte.
+ */
 (() => {
-  const isInSeason = () => {
-    const now = new Date();
-    const month = now.getMonth();
-    const day = now.getDate();
+  // Season window: all of December through January 1 (local time).
+  const isInSeason = (date = new Date()) => {
+    const month = date.getMonth();
+    const day = date.getDate();
     return month === 11 || (month === 0 && day === 1);
   };
 
   const HIDDEN_KEY = "site-header-snow-hidden";
+
+  const isHidden = (storage) => {
+    try {
+      return (storage || localStorage).getItem(HIDDEN_KEY) === "1";
+    } catch (_) {
+      // localStorage unavailable (private browsing or security restrictions);
+      // the hide choice simply cannot persist in that case.
+      return false;
+    }
+  };
+
+  const rememberHidden = (storage) => {
+    try {
+      (storage || localStorage).setItem(HIDDEN_KEY, "1");
+      return true;
+    } catch (_) {
+      // See isHidden: persistence is best-effort only.
+      return false;
+    }
+  };
+
+  // Allow the lightweight Node test to import the pure helpers.
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = { isInSeason, isHidden, rememberHidden, HIDDEN_KEY };
+  }
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    return;
+  }
+
   const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
   let container = null;
   let hideBtn = null;
@@ -24,8 +61,15 @@
 
   const createSnow = () => {
     const header = document.querySelector(".site-header");
-    if (!header || document.querySelector(".site-header-snow")) return;
-
+    if (
+      !header ||
+      container ||
+      hideBtn ||
+      document.querySelector(".site-header-snow") ||
+      document.querySelector(".snow-hide-btn")
+    ) {
+      return;
+    }
     container = document.createElement("div");
     container.id = "site-header-snow";
     container.className = "site-header-snow";
@@ -79,41 +123,34 @@
     hideBtn.setAttribute("aria-label", "Hide snow decoration");
     hideBtn.textContent = "Hide snow";
     hideBtn.addEventListener("click", () => {
-      try {
-        localStorage.setItem(HIDDEN_KEY, "1");
-      } catch (_) {
-        // localStorage unavailable (private browsing or security restrictions)
-      }
+      rememberHidden();
       removeSnow();
     });
     header.appendChild(hideBtn);
   };
 
-  let isHidden = false;
-  try {
-    isHidden = localStorage.getItem(HIDDEN_KEY) === "1";
-  } catch (_) {
-    // localStorage unavailable
-  }
+  const maybeCreateSnow = () => {
+    if (isInSeason() && !mq.matches && !isHidden()) {
+      createSnow();
+    }
+  };
 
-  if (isInSeason() && !mq.matches && !isHidden) {
-    createSnow();
+  // Robust to script placement: with `defer` the header already exists,
+  // but if the script is ever loaded earlier, wait for the DOM.
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", maybeCreateSnow, {
+      once: true,
+    });
+  } else {
+    maybeCreateSnow();
   }
 
   if (typeof mq.addEventListener === "function") {
     mq.addEventListener("change", (e) => {
       if (e.matches) {
         removeSnow();
-      } else if (isInSeason()) {
-        let hidden = false;
-        try {
-          hidden = localStorage.getItem(HIDDEN_KEY) === "1";
-        } catch (_) {
-          // localStorage unavailable
-        }
-        if (!hidden) {
-          createSnow();
-        }
+      } else {
+        maybeCreateSnow();
       }
     });
   }
