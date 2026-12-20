@@ -247,6 +247,10 @@ h1.page-title {
 }
 
 @media (width <= 760px) {
+    .snow-hide-btn {
+        display: none;
+    }
+
     .site-header {
         width: 100%;
         min-height: 64px;

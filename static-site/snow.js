@@ -27,6 +27,7 @@
     if (!header || document.querySelector(".site-header-snow")) return;
 
     container = document.createElement("div");
+    container.id = "site-header-snow";
     container.className = "site-header-snow";
     container.setAttribute("aria-hidden", "true");
     container.setAttribute("role", "presentation");
@@ -74,6 +75,8 @@
     hideBtn = document.createElement("button");
     hideBtn.className = "snow-hide-btn";
     hideBtn.setAttribute("type", "button");
+    hideBtn.setAttribute("aria-controls", "site-header-snow");
+    hideBtn.setAttribute("aria-label", "Hide snow decoration");
     hideBtn.textContent = "Hide snow";
     hideBtn.addEventListener("click", () => {
       try {
