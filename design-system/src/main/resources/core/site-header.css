@@ -218,6 +218,28 @@ h1.page-title {
     }
 }
 
+/* Small control to let visitors dismiss the seasonal snow decoration */
+.snow-hide-btn {
+    background: none;
+    border: none;
+    bottom: 2px;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 0.65rem;
+    line-height: 1;
+    opacity: 0.6;
+    padding: 0.1rem 0.3rem;
+    position: absolute;
+    right: 0.5rem;
+    transition: opacity 0.15s ease;
+    z-index: 1;
+}
+
+.snow-hide-btn:hover,
+.snow-hide-btn:focus-visible {
+    opacity: 1;
+}
+
 @media (prefers-reduced-motion: reduce) {
     .site-header-snow {
         display: none;

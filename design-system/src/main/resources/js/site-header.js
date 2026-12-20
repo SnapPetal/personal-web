@@ -49,8 +49,28 @@
 })();
 
 (() => {
+  const isInSeason = () => {
+    const now = new Date();
+    const month = now.getMonth();
+    const day = now.getDate();
+    return month === 11 || (month === 0 && day === 1);
+  };
+
+  const HIDDEN_KEY = "site-header-snow-hidden";
   const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
   let container = null;
+  let hideBtn = null;
+
+  const removeSnow = () => {
+    if (container) {
+      container.remove();
+      container = null;
+    }
+    if (hideBtn) {
+      hideBtn.remove();
+      hideBtn = null;
+    }
+  };
 
   const createSnow = () => {
     const header = document.querySelector(".site-header");
@@ -100,16 +120,30 @@
     container.appendChild(driftSvg);
 
     header.prepend(container);
+
+    hideBtn = document.createElement("button");
+    hideBtn.className = "snow-hide-btn";
+    hideBtn.setAttribute("type", "button");
+    hideBtn.textContent = "Hide snow";
+    hideBtn.addEventListener("click", () => {
+      try {
+        localStorage.setItem(HIDDEN_KEY, "1");
+      } catch (_) {
+        // localStorage unavailable (private browsing or security restrictions)
+      }
+      removeSnow();
+    });
+    header.appendChild(hideBtn);
   };
 
-  const removeSnow = () => {
-    if (container) {
-      container.remove();
-      container = null;
-    }
-  };
+  let isHidden = false;
+  try {
+    isHidden = localStorage.getItem(HIDDEN_KEY) === "1";
+  } catch (_) {
+    // localStorage unavailable
+  }
 
-  if (!mq.matches) {
+  if (isInSeason() && !mq.matches && !isHidden) {
     createSnow();
   }
 
@@ -117,8 +151,16 @@
     mq.addEventListener("change", (e) => {
       if (e.matches) {
         removeSnow();
-      } else {
-        createSnow();
+      } else if (isInSeason()) {
+        let hidden = false;
+        try {
+          hidden = localStorage.getItem(HIDDEN_KEY) === "1";
+        } catch (_) {
+          // localStorage unavailable
+        }
+        if (!hidden) {
+          createSnow();
+        }
       }
     });
   }
