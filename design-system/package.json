@@ -5,7 +5,8 @@
   "scripts": {
     "format:css": "prettier --write \"src/main/resources/**/*.css\"",
     "lint": "eslint . --no-error-on-unmatched-pattern && npm run lint:css",
-    "lint:css": "prettier --check \"src/main/resources/**/*.css\" && stylelint \"src/main/resources/**/*.css\""
+    "lint:css": "prettier --check \"src/main/resources/**/*.css\" && stylelint \"src/main/resources/**/*.css\"",
+    "test": "node --test src/test/js/"
   },
   "devDependencies": {
     "eslint": "~8.57.1",

@@ -128,7 +128,9 @@ h1.page-title {
     z-index: 1;
 }
 
-/* Decorative snow container – confined to the header with overflow: hidden */
+/* Decorative snow container – confined to the header with overflow: hidden.
+   .site-header is position: sticky, so it is the containing block for the
+   absolutely positioned snow layer and hide button. */
 .site-header-snow {
     overflow: hidden;
     pointer-events: none;
@@ -218,6 +220,28 @@ h1.page-title {
     }
 }
 
+/* Small control to let visitors dismiss the seasonal snow decoration */
+.snow-hide-btn {
+    background: none;
+    border: none;
+    bottom: 2px;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 0.65rem;
+    line-height: 1;
+    opacity: 0.6;
+    padding: 0.1rem 0.3rem;
+    position: absolute;
+    right: 0.5rem;
+    transition: opacity 0.15s ease;
+    z-index: 1;
+}
+
+.snow-hide-btn:hover,
+.snow-hide-btn:focus-visible {
+    opacity: 1;
+}
+
 @media (prefers-reduced-motion: reduce) {
     .site-header-snow {
         display: none;
@@ -225,6 +249,22 @@ h1.page-title {
 }
 
 @media (width <= 760px) {
+    /* Keep the dismiss control available on mobile: park it just below the
+       header's bottom edge so it stays tappable without overlapping the
+       brand or menu toggle. */
+    .snow-hide-btn {
+        background: var(--app-surface-bg);
+        border: 1px solid var(--app-border-color);
+        border-radius: 999px;
+        bottom: auto;
+        font-size: 0.75rem;
+        min-height: 2rem;
+        opacity: 0.9;
+        padding: 0.4rem 0.7rem;
+        right: 0.75rem;
+        top: calc(100% + 0.35rem);
+    }
+
     .site-header {
         width: 100%;
         min-height: 64px;
