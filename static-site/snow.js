@@ -76,11 +76,11 @@
     container.setAttribute("aria-hidden", "true");
     container.setAttribute("role", "presentation");
 
-    for (let i = 0; i < 18; i += 1) {
+    for (let i = 0; i < 28; i += 1) {
       const flake = document.createElement("span");
       flake.className = "snowflake";
       const x = Math.random() * 96 + 2;
-      const size = Math.random() * 2 + 2;
+      const size = Math.random() * 3 + 3;
       const dur = Math.random() * 3 + 3.5;
       const delay = -(Math.random() * dur);
       const drift = Math.random() * 24 - 12;
@@ -100,7 +100,7 @@
     );
     driftSvg.setAttribute("class", "snow-drift");
     driftSvg.setAttribute("aria-hidden", "true");
-    driftSvg.setAttribute("viewBox", "0 0 1200 12");
+    driftSvg.setAttribute("viewBox", "0 0 1200 28");
     driftSvg.setAttribute("preserveAspectRatio", "none");
 
     const driftPath = document.createElementNS(
@@ -109,7 +109,7 @@
     );
     driftPath.setAttribute(
       "d",
-      "M0,12 C50,10 100,7 150,9 C200,11 250,5 300,7 C350,9 400,4 450,6 C500,8 550,11 600,9 C650,7 700,3 750,5 C800,7 850,10 900,8 C950,6 1000,4 1050,7 C1100,10 1150,8 1200,9 L1200,12 Z"
+      "M0,28 C60,18 110,8 170,14 C230,20 280,4 340,10 C400,16 450,2 520,9 C590,16 640,6 710,12 C780,18 830,3 900,10 C970,17 1020,7 1080,13 C1130,18 1170,12 1200,16 L1200,28 Z"
     );
     driftSvg.appendChild(driftPath);
     container.appendChild(driftSvg);

@@ -141,7 +141,10 @@ h1.page-title {
 
 .snowflake {
     animation: snowfall var(--snow-dur, 5s) var(--snow-delay, 0s) linear infinite;
-    background: rgb(100 160 220 / 40%);
+    background: rgb(255 255 255 / 95%);
+    box-shadow:
+        0 0 4px rgb(80 130 200 / 75%),
+        inset 0 0 2px rgb(140 180 230 / 90%);
     border-radius: 50%;
     height: var(--snow-size, 3px);
     left: var(--snow-x, 50%);
@@ -173,7 +176,8 @@ h1.page-title {
 
 @media (prefers-color-scheme: dark) {
     .snowflake {
-        background: rgb(200 220 255 / 55%);
+        background: rgb(255 255 255 / 95%);
+        box-shadow: 0 0 5px rgb(180 210 255 / 80%);
     }
 }
 
@@ -181,11 +185,11 @@ h1.page-title {
 .snow-drift {
     animation: snow-drift-buildup 25s ease-out forwards;
     bottom: 0;
-    height: 12px;
+    height: 26px;
     left: 0;
     pointer-events: none;
     position: absolute;
-    transform: scaleY(0);
+    transform: scaleY(0.35);
     transform-origin: bottom;
     width: 100%;
     will-change: transform, opacity;
@@ -193,18 +197,21 @@ h1.page-title {
 }
 
 .snow-drift path {
-    fill: rgb(228 240 255 / 92%);
-    filter: drop-shadow(0 -1px 2px rgb(0 0 0 / 7%));
+    fill: rgb(255 255 255 / 98%);
+    filter: drop-shadow(0 -2px 3px rgb(70 120 185 / 45%));
+    stroke: rgb(165 200 240 / 85%);
+    stroke-width: 1.5;
 }
 
 @keyframes snow-drift-buildup {
     0% {
-        opacity: 0;
-        transform: scaleY(0);
+        opacity: 0.75;
+        transform: scaleY(0.35);
     }
 
     8% {
-        opacity: 0.45;
+        opacity: 0.9;
+        transform: scaleY(0.5);
     }
 
     100% {
@@ -215,8 +222,9 @@ h1.page-title {
 
 @media (prefers-color-scheme: dark) {
     .snow-drift path {
-        fill: rgb(200 220 255 / 22%);
-        filter: drop-shadow(0 -1px 2px rgb(200 220 255 / 8%));
+        fill: rgb(240 248 255 / 92%);
+        filter: drop-shadow(0 -2px 4px rgb(160 200 255 / 35%));
+        stroke: rgb(200 225 255 / 70%);
     }
 }
 
