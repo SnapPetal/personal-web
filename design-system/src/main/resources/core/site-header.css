@@ -142,7 +142,9 @@ h1.page-title {
 .snowflake {
     animation: snowfall var(--snow-dur, 5s) var(--snow-delay, 0s) linear infinite;
     background: rgb(255 255 255 / 95%);
-    box-shadow: 0 0 4px rgb(80 130 200 / 75%), inset 0 0 2px rgb(140 180 230 / 90%);
+    box-shadow:
+        0 0 4px rgb(80 130 200 / 75%),
+        inset 0 0 2px rgb(140 180 230 / 90%);
     border-radius: 50%;
     height: var(--snow-size, 3px);
     left: var(--snow-x, 50%);
