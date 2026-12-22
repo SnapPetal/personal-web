@@ -1,5 +1,30 @@
 /* Foosball Management Styles */
 
+/* Mobile: header tenant dropdown was squeezed between the title and
+   Back button (flex row, no wrap, no media queries in this file).
+   Let the header wrap and give every select a full-width, 44px,
+   16px-font tap target so iOS does not zoom on focus. */
+@media (max-width: 575.98px) {
+    .foosball-header .container > .d-flex {
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+
+    .foosball-header .d-flex.gap-2 {
+        flex: 1 1 100%;
+    }
+
+    #tenantSwitcher {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .foosball-page .form-select {
+        min-height: 44px;
+        font-size: 16px;
+    }
+}
+
 .bracket-container {
     overflow-x: auto;
     padding: 20px;
