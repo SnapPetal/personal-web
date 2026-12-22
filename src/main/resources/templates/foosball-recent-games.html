@@ -17,10 +17,10 @@
     <link rel="stylesheet" th:href="@{/css/table-sorter.css}" />
   </head>
   <body class="foosball-page">
-    <div th:replace="~{foosball-fragments :: subpageHeader('Recent Foosball Games', 'bi bi-clock-history', 'Back to Foosball Page')}"></div>
+    <div th:replace="~{foosball-fragments :: subpageHeader('Recent Foosball Games', 'bi bi-clock-history', 'Back')}"></div>
 
     <!-- Main Content -->
-    <main class="py-5">
+    <main class="py-3 py-md-5">
       <div class="container">
         <div th:if="${games.isEmpty()}" class="alert alert-info text-center">
           <p class="mb-0">No recent games found.</p>

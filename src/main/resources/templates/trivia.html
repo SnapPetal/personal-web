@@ -13,18 +13,18 @@
 </head>
 <body class="trivia-page">
     <!-- Simple Header with Back Button -->
-    <div class="trivia-header py-3 border-bottom">
+    <div class="trivia-header py-2 py-md-3 border-bottom">
         <div class="container">
-            <div class="d-flex justify-content-between align-items-center">
-                <h4 class="mb-0">🎯 Trivia Game</h4>
-                <div class="d-flex gap-2">
+            <div class="trivia-header-row d-flex justify-content-between align-items-center">
+                <h4 class="mb-0"><i class="bi bi-patch-question" aria-hidden="true"></i> Trivia Game</h4>
+                <div class="trivia-header-actions d-flex gap-2">
                     <form method="post" th:action="@{/auth/logout}">
                         <input th:name="${_csrf.parameterName}" th:value="${_csrf.token}" type="hidden">
                         <input name="redirect" type="hidden" value="/trivia">
                         <button class="btn btn-outline-secondary btn-sm" type="submit">Sign out</button>
                     </form>
                     <a href="https://thonbecker.biz" class="btn btn-outline-secondary btn-sm">
-                        <i class="bi bi-arrow-left"></i> Back to Home
+                        <i class="bi bi-arrow-left"></i> Back
                     </a>
                 </div>
             </div>
@@ -81,7 +81,7 @@
                                         <i class="bi bi-plug-x me-2"></i>Disconnect
                                     </button>
                                 </template>
-                                <button type="button" class="btn btn-outline-info btn-sm"
+                                <button type="button" class="btn btn-outline-info"
                                         @click="testConnection()">
                                     <i class="bi bi-lightning me-2"></i>Test Connection
                                 </button>
@@ -232,7 +232,7 @@
                     <div class="d-grid gap-3">
                         <template x-if="currentQuestion">
                             <template x-for="(option, index) in currentQuestion.options" :key="index">
-                                <button class="btn m-2"
+                                <button class="btn m-2 trivia-answer-btn"
                                         :class="answerSubmitted && selectedAnswer === index ? 'btn-primary' : 'btn-outline-primary'"
                                         :disabled="answerSubmitted"
                                         @click="submitAnswer(index)"

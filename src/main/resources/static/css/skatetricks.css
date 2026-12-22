@@ -69,3 +69,36 @@
         background-color: var(--app-body-bg);
     }
 }
+
+/* Mobile header/camera controls: deliberate rows, no squeezing. */
+@media (width <= 575.98px) {
+    .skate-header {
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+
+    .skate-header h2 {
+        font-size: 1.25rem;
+    }
+
+    .skate-header-actions {
+        flex: 1 1 100%;
+    }
+
+    .skate-header-actions form {
+        flex: 1 1 0;
+    }
+
+    .skate-header-actions .btn {
+        flex: 1 1 0;
+        width: 100%;
+    }
+
+    .skate-camera-actions {
+        flex-wrap: wrap;
+    }
+
+    .skate-camera-actions .btn {
+        flex: 1 1 100%;
+    }
+}

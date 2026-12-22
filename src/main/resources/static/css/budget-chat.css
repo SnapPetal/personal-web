@@ -159,3 +159,9 @@
     animation-duration: 2s;
   }
 }
+
+@media (width <= 575.98px) {
+  .budget-hero-title {
+    font-size: 2rem;
+  }
+}

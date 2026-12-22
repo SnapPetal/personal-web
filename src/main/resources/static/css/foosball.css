@@ -321,3 +321,25 @@
 .foosball-loading-icon {
     font-size: 3rem;
 }
+
+/* Mobile headers (all foosball pages): compact title, actions wrap
+   to their own full-width row instead of squeezing beside it. */
+@media (width <= 575.98px) {
+    .foosball-header .container > .d-flex,
+    .foosball-header .container-fluid > .d-flex {
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+
+    .foosball-header h4 {
+        font-size: 1.125rem;
+    }
+
+    .foosball-header-actions {
+        flex: 1 1 100%;
+    }
+
+    .foosball-header-actions .btn {
+        flex: 0 0 auto;
+    }
+}

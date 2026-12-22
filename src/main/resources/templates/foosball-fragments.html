@@ -3,7 +3,7 @@
 
 <!-- Shared Foosball subpage header -->
 <div th:fragment="subpageHeader(title, icon, backLabel)"
-     class="foosball-header py-3 border-bottom">
+     class="foosball-header py-2 py-md-3 border-bottom">
     <div class="container">
         <div class="d-flex justify-content-between align-items-center">
             <h4 class="mb-0">
@@ -12,7 +12,7 @@
             </h4>
             <a th:href="@{'/foosball/' + ${tenantSlug} }" class="btn btn-outline-secondary btn-sm">
                 <i class="bi bi-arrow-left"></i>
-                <span th:text="${backLabel}">Back to Foosball</span>
+                <span th:text="${backLabel}">Back</span>
             </a>
         </div>
     </div>

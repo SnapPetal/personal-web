@@ -313,3 +313,28 @@
 .seasonal-fall .seasonal-plant-shrub {
     background: #c36a2d;
 }
+
+/* Mobile header: title row, then full-width actions row. */
+@media (width <= 575.98px) {
+    .landscape-header {
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+
+    .landscape-header h2 {
+        font-size: 1.25rem;
+    }
+
+    .landscape-header-actions {
+        flex: 1 1 100%;
+    }
+
+    .landscape-header-actions form {
+        flex: 1 1 0;
+    }
+
+    .landscape-header-actions .btn {
+        flex: 1 1 0;
+        width: 100%;
+    }
+}

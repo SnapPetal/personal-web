@@ -99,15 +99,11 @@
     background: var(--app-brand-blue) !important;
 }
 
-@media (max-width: 768px) {
+@media (width <= 768px) {
     .trivia-header h4 {
         font-size: 1.25rem;
     }
 
-    .trivia-header .btn {
-        font-size: 0.875rem;
-        padding: 0.375rem 0.75rem;
-    }
 
     .trivia-players-container,
     .trivia-log-container {
@@ -117,5 +113,31 @@
     .trivia-log-container {
         height: 150px;
         font-size: 0.8rem;
+    }
+}
+
+/* Mobile header wraps deliberately; answers are full-width tap targets. */
+@media (width <= 575.98px) {
+    .trivia-header-row {
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+
+    .trivia-header-actions {
+        flex: 1 1 100%;
+    }
+
+    .trivia-header-actions form {
+        flex: 1 1 0;
+    }
+
+    .trivia-header-actions .btn {
+        flex: 1 1 0;
+        width: 100%;
+    }
+
+    .trivia-answer-btn {
+        display: block;
+        width: calc(100% - 1rem);
     }
 }
