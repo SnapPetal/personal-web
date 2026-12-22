@@ -28,13 +28,13 @@
 </head>
 <body class="foosball-page" hx-browser-indicator:inherited="true" th:attr="data-tenant-slug=${tenantSlug}">
     <!-- Simple Header with Back Button -->
-    <div class="foosball-header py-3 border-bottom">
+    <div class="foosball-header py-2 py-md-3 border-bottom">
         <div class="container">
             <div class="d-flex justify-content-between align-items-center">
-                <h4 class="mb-0">⚽ Foosball Management</h4>
-                <div class="d-flex gap-2 align-items-center">
+                <h4 class="mb-0"><i class="bi bi-dribbble" aria-hidden="true"></i> Foosball Management</h4>
+                <div class="d-flex gap-2 align-items-center foosball-header-actions">
                     <label class="visually-hidden" for="tenantSwitcher">Switch tenant</label>
-                    <select id="tenantSwitcher" class="form-select form-select-sm" aria-label="Switch tenant"
+                    <select id="tenantSwitcher" class="form-select" aria-label="Switch tenant"
                             onchange="window.location.href = this.value">
                         <option th:each="tenant : ${tenants}"
                                 th:value="@{'/foosball/' + ${tenant.slug}}"
@@ -42,7 +42,7 @@
                                 th:selected="${tenant.slug == tenantSlug}"></option>
                     </select>
                     <a href="https://thonbecker.biz" class="btn btn-outline-secondary btn-sm text-nowrap flex-shrink-0">
-                        <i class="bi bi-arrow-left"></i> Back to Home
+                        <i class="bi bi-arrow-left"></i> Back
                     </a>
                 </div>
             </div>
@@ -50,7 +50,7 @@
     </div>
 
     <!-- Main Content -->
-    <main class="py-5">
+    <main class="py-3 py-md-5">
         <div class="container">
             <div class="row mb-4">
                 <div class="col-12">

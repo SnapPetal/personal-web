@@ -25,10 +25,10 @@
     <script th:src="@{/webjars/bootstrap/js/bootstrap.bundle.min.js}"></script>
 </head>
 <body class="foosball-page" hx-browser-indicator:inherited="true">
-    <div th:replace="~{foosball-fragments :: subpageHeader('Foosball Players', 'bi bi-people', 'Back to Foosball Stats')}"></div>
+    <div th:replace="~{foosball-fragments :: subpageHeader('Foosball Players', 'bi bi-people', 'Back')}"></div>
 
     <!-- Main Content -->
-    <main class="py-5">
+    <main class="py-3 py-md-5">
         <div class="container">
             <!-- Alert container for success/error messages -->
             <div id="main-alerts"></div>
