@@ -218,7 +218,7 @@ textarea::placeholder {
    are under the 44px minimum, and sub-16px input text makes iOS zoom
    on focus. Every app imports this via the design system (directly or
    through theme.css), so one rule fixes all of them. */
-@media (max-width: 575.98px) {
+@media (width <= 575.98px) {
     .btn,
     .form-control,
     .form-select,
