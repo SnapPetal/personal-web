@@ -156,6 +156,11 @@
     border-bottom: 1px solid var(--app-border-color);
 }
 
+.foosball-footer {
+    background-color: var(--app-section-bg);
+    color: var(--app-body-color);
+}
+
 .foosball-header h4 {
     color: var(--text-heading);
     font-weight: 600;

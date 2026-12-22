@@ -213,3 +213,30 @@ textarea::placeholder {
         border: 1px solid var(--app-border-color);
     }
 }
+
+/* Mobile tap targets: Bootstrap's btn-sm (~31px) and btn/inputs (~38px)
+   are under the 44px minimum, and sub-16px input text makes iOS zoom
+   on focus. Every app imports this via the design system (directly or
+   through theme.css), so one rule fixes all of them. */
+@media (max-width: 575.98px) {
+    .btn,
+    .form-control,
+    .form-select,
+    .site-header .menu-toggle {
+        min-height: 44px;
+    }
+
+    .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    input:not(.form-check-input),
+    select,
+    textarea,
+    .form-control,
+    .form-select {
+        font-size: 16px;
+    }
+}

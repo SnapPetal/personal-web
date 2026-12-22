@@ -20,7 +20,7 @@
                         <h6 class="mb-1" th:text="${plant.commonName()} ?: ${plant.scientificName()}"></h6>
                         <p class="mb-1 small text-muted" th:text="${plant.scientificName()}"></p>
                         <div class="d-flex gap-2">
-                            <span class="badge bg-light" th:if="${plant.category()}" th:text="${plant.category()}"></span>
+                            <span class="badge plant-category-badge" th:if="${plant.category()}" th:text="${plant.category()}"></span>
                             <span class="badge bg-success" th:if="${plant.nativeStatus()}" th:text="${plant.nativeStatus()}"></span>
                         </div>
                     </div>
