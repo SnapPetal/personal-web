@@ -6,6 +6,10 @@ This report is generated from Spring Modulith and ArchUnit metadata. It lists co
 
 No direct cross-module class dependencies.
 
+== Debt Crush
+
+No direct cross-module class dependencies.
+
 == Foosball
 
 No direct cross-module class dependencies.

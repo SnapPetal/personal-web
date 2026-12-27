@@ -427,6 +427,7 @@
             <excludes>
               <exclude>**/target/**/*.md</exclude>
               <exclude>**/node_modules/**/*.md</exclude>
+              <exclude>openwiki/**/*.md</exclude>
             </excludes>
             <flexmark/>
           </markdown>

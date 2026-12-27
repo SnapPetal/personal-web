@@ -2,6 +2,19 @@
 
 This file provides guidance to coding agents when working with code in this repository.
 
+## OpenWiki Context
+
+Compact, topic-scoped architecture and invariant hints live under `openwiki/`. Prefer reading only the relevant `openwiki/*.md` page(s) for the module or surface you are changing instead of loading the entire repository or full documentation:
+
+- `openwiki/architecture-overview.md` — Spring Modulith boundaries, Java 25 & Spotless rules
+- `openwiki/design-system-and-static-site.md` — `design-system/` WebJar vs `static-site/`, Thymeleaf/HTMX/Alpine, color scheme, CSRF
+- `openwiki/security-auth-and-shared.md` — Magic-link auth, Cloudflare Access admin JWT, `shared/` config, session memory privacy
+- `openwiki/database-liquibase-changelog.md` — Liquibase immutability rules, key tables, Testcontainers
+- `openwiki/booking-calendar-and-notification.md` — Booking events, Google Calendar sync, AWS SES emails
+- `openwiki/ai-bedrock-budget-landscape-skatetricks-trivia.md` — Bedrock Claude Haiku 5.5, Nova 2 Omni, S3 Vectors RAG, Budget privacy
+- `openwiki/foosball-content-analytics-and-tankgame.md` — Foosball, Content, PostHog analytics, Godot TankGame
+- `openwiki/deployment-github-workflows.md` — GitHub Actions (`pr.yml`, `deploy.yml`), S3/CloudFront, Lightsail JAR release
+
 ## Build & Development Commands
 
 ```bash
@@ -86,6 +99,7 @@ Each module follows this internal package convention:
 | `landscape`    | `LandscapeService`   | AI-powered landscape planning with USDA plant database integration     |
 | `booking`      | `BookingService`     | Appointment scheduling with auto-availability, event publishing        |
 | `tankgame`     | _(self-contained)_   | Godot tank game prototype with player progression                      |
+| `debtcrush`    | `DebtCrushService`   | Godot + Blender match-3 debt payoff puzzle game with cloud saves       |
 | `user`         | `UserService`        | User management                                                        |
 | `budget`       | _(self-contained)_   | Private zero-based budgeting assistant chat                            |
 | `calendar`     | _(event-driven)_     | Google Calendar integration, calendar sync for bookings                |

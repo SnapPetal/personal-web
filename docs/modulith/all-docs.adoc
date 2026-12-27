@@ -5,6 +5,10 @@ plantuml::components.puml[,,format=svg]
 plantuml::module-content.puml[,,format=svg]
 include::module-content.adoc[]
 
+== Debt Crush
+plantuml::module-debtcrush.puml[,,format=svg]
+include::module-debtcrush.adoc[]
+
 == Foosball
 plantuml::module-foosball.puml[,,format=svg]
 include::module-foosball.adoc[]
