@@ -1,0 +1,170 @@
+class_name DebtTile
+extends Node2D
+
+enum Special {
+	NONE,
+	SNOWBALL_H,
+	SNOWBALL_V,
+	BUDGET_BOMB,
+	AVALANCHE,
+}
+
+const TILE_VISUAL_SIZE := 58.0
+
+var grid_pos: Vector2i = Vector2i.ZERO
+var debt_type: int = 0
+var special: int = Special.NONE
+
+var _sprite: Sprite2D
+var _shadow: Sprite2D
+var _badge_draw: Node2D
+var _base_scale: Vector2 = Vector2.ONE
+var _selected: bool = false
+var _hinting: bool = false
+var _anim_time: float = 0.0
+var _active_tween: Tween
+
+
+func setup(
+	p_grid_pos: Vector2i,
+	p_debt_type: int,
+	p_special: int,
+	p_texture: Texture2D,
+	p_accent_color: Color,
+) -> void:
+	grid_pos = p_grid_pos
+	debt_type = p_debt_type
+	special = p_special
+
+	_shadow = Sprite2D.new()
+	_shadow.texture = p_texture
+	_shadow.modulate = Color(0.05, 0.04, 0.12, 0.35)
+	_shadow.position = Vector2(2.0, 4.0)
+	add_child(_shadow)
+
+	_sprite = Sprite2D.new()
+	_sprite.texture = p_texture
+	add_child(_sprite)
+
+	_badge_draw = _SpecialOverlay.new()
+	_badge_draw.setup(p_special, p_accent_color)
+	add_child(_badge_draw)
+
+	_apply_texture_scale(p_texture)
+
+
+func update_visual(p_texture: Texture2D, p_special: int, p_accent_color: Color) -> void:
+	special = p_special
+	_sprite.texture = p_texture
+	_shadow.texture = p_texture
+	_apply_texture_scale(p_texture)
+	if _badge_draw != null:
+		_badge_draw.setup(p_special, p_accent_color)
+		_badge_draw.queue_redraw()
+
+
+func _apply_texture_scale(tex: Texture2D) -> void:
+	if tex == null:
+		return
+	var tex_size := tex.get_size()
+	var max_dim := maxf(tex_size.x, tex_size.y)
+	if max_dim > 0.0:
+		var factor := TILE_VISUAL_SIZE / max_dim
+		_base_scale = Vector2(factor, factor)
+		_sprite.scale = _base_scale
+		_shadow.scale = _base_scale
+
+
+func set_selected(val: bool) -> void:
+	_selected = val
+	if not _selected:
+		_sprite.scale = _base_scale
+		_sprite.rotation = 0.0
+
+
+func set_hinting(val: bool) -> void:
+	_hinting = val
+	if not _hinting and not _selected:
+		_sprite.scale = _base_scale
+		_sprite.rotation = 0.0
+
+
+func _process(delta: float) -> void:
+	_anim_time += delta
+	if _selected:
+		var pulse := 1.08 + 0.07 * sin(_anim_time * 9.0)
+		_sprite.scale = _base_scale * pulse
+		_sprite.rotation = sin(_anim_time * 7.0) * 0.08
+	elif _hinting:
+		var wobble := 1.0 + 0.09 * absf(sin(_anim_time * 6.0))
+		_sprite.scale = _base_scale * wobble
+		_sprite.rotation = sin(_anim_time * 12.0) * 0.12
+	elif special != Special.NONE:
+		var glow := 1.02 + 0.04 * sin(_anim_time * 5.0)
+		_sprite.scale = _base_scale * glow
+
+
+func move_to(target_pos: Vector2, duration: float = 0.16) -> Tween:
+	if _active_tween != null and _active_tween.is_valid():
+		_active_tween.kill()
+	_active_tween = create_tween()
+	_active_tween.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_active_tween.tween_property(self, "position", target_pos, duration)
+	return _active_tween
+
+
+func drop_to(target_pos: Vector2, duration: float) -> Tween:
+	if _active_tween != null and _active_tween.is_valid():
+		_active_tween.kill()
+	_active_tween = create_tween()
+	_active_tween.set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	_active_tween.tween_property(self, "position", target_pos, duration)
+	return _active_tween
+
+
+func pop_and_free() -> void:
+	if _active_tween != null and _active_tween.is_valid():
+		_active_tween.kill()
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(self, "scale", Vector2(1.35, 1.35), 0.11).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "modulate:a", 0.0, 0.13)
+	tw.chain().tween_callback(queue_free)
+
+
+class _SpecialOverlay:
+	extends Node2D
+
+	var _special_type: int = 0
+	var _accent: Color = Color.WHITE
+
+	func setup(p_special: int, p_accent: Color) -> void:
+		_special_type = p_special
+		_accent = p_accent
+		queue_redraw()
+
+	func _draw() -> void:
+		if _special_type == Special.SNOWBALL_H:
+			draw_line(Vector2(-24, 0), Vector2(24, 0), Color(0.85, 0.98, 1.0, 0.9), 3.0)
+			draw_colored_polygon(
+				PackedVector2Array([Vector2(-28, 0), Vector2(-20, -6), Vector2(-20, 6)]),
+				Color(0.85, 0.98, 1.0, 0.95),
+			)
+			draw_colored_polygon(
+				PackedVector2Array([Vector2(28, 0), Vector2(20, -6), Vector2(20, 6)]),
+				Color(0.85, 0.98, 1.0, 0.95),
+			)
+		elif _special_type == Special.SNOWBALL_V:
+			draw_line(Vector2(0, -24), Vector2(0, 24), Color(0.85, 0.98, 1.0, 0.9), 3.0)
+			draw_colored_polygon(
+				PackedVector2Array([Vector2(0, -28), Vector2(-6, -20), Vector2(6, -20)]),
+				Color(0.85, 0.98, 1.0, 0.95),
+			)
+			draw_colored_polygon(
+				PackedVector2Array([Vector2(0, 28), Vector2(-6, 20), Vector2(6, 20)]),
+				Color(0.85, 0.98, 1.0, 0.95),
+			)
+		elif _special_type == Special.BUDGET_BOMB:
+			draw_arc(Vector2.ZERO, 28.0, 0.0, TAU, 28, Color(1.0, 0.78, 0.2, 0.75), 2.5)
+		elif _special_type == Special.AVALANCHE:
+			draw_arc(Vector2.ZERO, 29.0, 0.0, TAU, 32, Color(1.0, 0.9, 0.4, 0.85), 3.0)

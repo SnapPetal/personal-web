@@ -83,6 +83,8 @@ public class SecurityConfig {
                                 "/tankgame",
                                 "/tankgame/**",
                                 "/tankgame-ws",
+                                "/debtcrush",
+                                "/debtcrush/**",
                                 "/booking",
                                 "/booking/started",
                                 "/booking/types/**",

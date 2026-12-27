@@ -1,0 +1,980 @@
+extends Node2D
+
+const GRID_SIZE := 8
+const CELL_SIZE := 66.0
+const BOARD_ORIGIN := Vector2(388.0, 56.0)
+const DRAG_THRESHOLD := 22.0
+const HINT_IDLE_SECONDS := 4.5
+
+const TILE_PATHS: Array[String] = [
+	"res://assets/tiles/credit_card.png",
+	"res://assets/tiles/car_loan.png",
+	"res://assets/tiles/student_loan.png",
+	"res://assets/tiles/medical_bill.png",
+	"res://assets/tiles/mortgage.png",
+	"res://assets/tiles/payday_loan.png",
+]
+
+const TILE_COLORS: Array[Color] = [
+	Color(0.92, 0.24, 0.28),
+	Color(0.18, 0.56, 0.98),
+	Color(0.64, 0.30, 0.92),
+	Color(0.16, 0.80, 0.48),
+	Color(0.98, 0.72, 0.18),
+	Color(0.96, 0.28, 0.64),
+]
+
+const POWER_SNOWBALL_PATH := "res://assets/tiles/power_snowball.png"
+const POWER_BOMB_PATH := "res://assets/tiles/power_bomb.png"
+const POWER_AVALANCHE_PATH := "res://assets/tiles/power_avalanche.png"
+
+var _tile_textures: Array[Texture2D] = []
+var _tex_snowball: Texture2D
+var _tex_bomb: Texture2D
+var _tex_avalanche: Texture2D
+
+var _grid: Array = []
+var _level_index: int = 0
+var _active_types: int = 6
+var _debt_goal: int = 4500
+var _debt_paid: int = 0
+var _moves_left: int = 20
+var _star_2: int = 6500
+var _star_3: int = 9000
+var _combo_count: int = 0
+var _busy: bool = false
+var _game_over: bool = false
+
+var _selected_cell: Vector2i = Vector2i(-1, -1)
+var _drag_start_cell: Vector2i = Vector2i(-1, -1)
+var _drag_start_pos: Vector2 = Vector2.ZERO
+var _dragging: bool = false
+var _idle_timer: float = 0.0
+var _hint_cells: Array[Vector2i] = []
+
+var _shake_amount: float = 0.0
+var _board_layer: Node2D
+var _tiles_layer: Node2D
+var _fx_layer: Node2D
+var _sound: DebtCrushSound
+var _hud: DebtCrushHud
+
+
+func _ready() -> void:
+	randomize()
+	_load_textures()
+
+	_sound = DebtCrushSound.new()
+	add_child(_sound)
+
+	_board_layer = Node2D.new()
+	add_child(_board_layer)
+
+	_tiles_layer = Node2D.new()
+	_board_layer.add_child(_tiles_layer)
+
+	_fx_layer = Node2D.new()
+	_board_layer.add_child(_fx_layer)
+
+	_build_background()
+
+	_hud = DebtCrushHud.new()
+	add_child(_hud)
+	_hud.setup(_tex_snowball, _tex_bomb, _tex_avalanche)
+	_hud.prev_level_requested.connect(_on_prev_level)
+	_hud.next_level_requested.connect(_on_next_level)
+	_hud.restart_requested.connect(func() -> void: _start_level(_level_index))
+	_hud.hint_requested.connect(_show_hint)
+	_hud.mute_toggled.connect(_on_toggle_mute)
+
+	_start_level(0)
+
+
+func _load_textures() -> void:
+	_tile_textures.clear()
+	for path in TILE_PATHS:
+		_tile_textures.append(load(path) as Texture2D)
+	_tex_snowball = load(POWER_SNOWBALL_PATH) as Texture2D
+	_tex_bomb = load(POWER_BOMB_PATH) as Texture2D
+	_tex_avalanche = load(POWER_AVALANCHE_PATH) as Texture2D
+
+
+func _build_background() -> void:
+	var bg := ColorRect.new()
+	bg.size = Vector2(960.0, 640.0)
+	bg.color = Color(0.09, 0.11, 0.20)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bg)
+	move_child(bg, 0)
+
+	var board_frame := _BoardBackdrop.new()
+	board_frame.setup(BOARD_ORIGIN, GRID_SIZE, CELL_SIZE)
+	_board_layer.add_child(board_frame)
+	_board_layer.move_child(board_frame, 0)
+
+
+func _start_level(index: int) -> void:
+	_level_index = clampi(index, 0, DebtCrushLevels.count() - 1)
+	var data := DebtCrushLevels.get_level(_level_index)
+	_debt_goal = int(data["debt_goal"])
+	_moves_left = int(data["moves"])
+	_active_types = int(data["tile_types"])
+	_star_2 = int(data["star_2"])
+	_star_3 = int(data["star_3"])
+	_debt_paid = 0
+	_combo_count = 0
+	_busy = false
+	_game_over = false
+	_selected_cell = Vector2i(-1, -1)
+	_dragging = false
+	_idle_timer = 0.0
+	_clear_hints()
+	_hud.hide_overlay()
+	(
+		_hud
+		. set_level_header(
+			"Lvl %d: %s" % [int(data["number"]), String(data["name"])],
+			String(data["subtitle"]),
+		)
+	)
+
+	_rebuild_grid()
+	_update_hud()
+
+
+func _rebuild_grid() -> void:
+	for child in _tiles_layer.get_children():
+		child.queue_free()
+
+	_grid.clear()
+	for r in range(GRID_SIZE):
+		var row: Array = []
+		row.resize(GRID_SIZE)
+		_grid.append(row)
+
+	for r in range(GRID_SIZE):
+		for c in range(GRID_SIZE):
+			var chosen := _pick_non_matching_type(r, c)
+			var tile := _create_tile(Vector2i(c, r), chosen, DebtTile.Special.NONE)
+			var target := _cell_to_world(Vector2i(c, r))
+			tile.position = target + Vector2(0.0, -CELL_SIZE * (2.0 + float(GRID_SIZE - r) * 0.35))
+			tile.drop_to(target, 0.28 + float(r) * 0.025)
+			_grid[r][c] = tile
+
+	if _find_valid_move().is_empty():
+		_shuffle_board()
+
+
+func _pick_non_matching_type(row: int, col: int) -> int:
+	var candidates: Array[int] = []
+	for t in range(_active_types):
+		var makes_h: bool = (
+			col >= 2
+			and _grid[row][col - 1] != null
+			and _grid[row][col - 2] != null
+			and _grid[row][col - 1].debt_type == t
+			and _grid[row][col - 2].debt_type == t
+		)
+		var makes_v: bool = (
+			row >= 2
+			and _grid[row - 1][col] != null
+			and _grid[row - 2][col] != null
+			and _grid[row - 1][col].debt_type == t
+			and _grid[row - 2][col].debt_type == t
+		)
+		if not makes_h and not makes_v:
+			candidates.append(t)
+	if candidates.is_empty():
+		return randi() % _active_types
+	return candidates[randi() % candidates.size()]
+
+
+func _create_tile(cell: Vector2i, debt_type: int, special: int) -> DebtTile:
+	var tile := DebtTile.new()
+	var tex := _texture_for(debt_type, special)
+	var accent := TILE_COLORS[clampi(debt_type, 0, TILE_COLORS.size() - 1)]
+	tile.setup(cell, debt_type, special, tex, accent)
+	tile.position = _cell_to_world(cell)
+	_tiles_layer.add_child(tile)
+	return tile
+
+
+func _texture_for(debt_type: int, special: int) -> Texture2D:
+	if special == DebtTile.Special.SNOWBALL_H or special == DebtTile.Special.SNOWBALL_V:
+		return _tex_snowball
+	if special == DebtTile.Special.BUDGET_BOMB:
+		return _tex_bomb
+	if special == DebtTile.Special.AVALANCHE:
+		return _tex_avalanche
+	return _tile_textures[clampi(debt_type, 0, _tile_textures.size() - 1)]
+
+
+func _cell_to_world(cell: Vector2i) -> Vector2:
+	return (
+		BOARD_ORIGIN
+		+ Vector2(
+			(float(cell.x) + 0.5) * CELL_SIZE,
+			(float(cell.y) + 0.5) * CELL_SIZE,
+		)
+	)
+
+
+func _world_to_cell(pos: Vector2) -> Vector2i:
+	var local := pos - BOARD_ORIGIN
+	var col := int(floorf(local.x / CELL_SIZE))
+	var row := int(floorf(local.y / CELL_SIZE))
+	if col < 0 or col >= GRID_SIZE or row < 0 or row >= GRID_SIZE:
+		return Vector2i(-1, -1)
+	return Vector2i(col, row)
+
+
+func _process(delta: float) -> void:
+	if _shake_amount > 0.0:
+		_shake_amount = maxf(0.0, _shake_amount - delta * 28.0)
+		_board_layer.position = Vector2(
+			randf_range(-_shake_amount, _shake_amount),
+			randf_range(-_shake_amount, _shake_amount),
+		)
+	else:
+		_board_layer.position = Vector2.ZERO
+
+	if not _busy and not _game_over:
+		_idle_timer += delta
+		if _idle_timer >= HINT_IDLE_SECONDS and _hint_cells.is_empty():
+			_show_hint()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _busy or _game_over:
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		var mb := event as InputEventMouseButton
+		if mb.pressed:
+			var cell := _world_to_cell(mb.position)
+			if cell.x >= 0:
+				_handle_cell_press(cell, mb.position)
+		else:
+			_dragging = false
+	elif event is InputEventMouseMotion and _dragging:
+		var mm := event as InputEventMouseMotion
+		var delta := mm.position - _drag_start_pos
+		if delta.length() >= DRAG_THRESHOLD:
+			_dragging = false
+			var dir := Vector2i.ZERO
+			if absf(delta.x) > absf(delta.y):
+				dir = Vector2i(1 if delta.x > 0.0 else -1, 0)
+			else:
+				dir = Vector2i(0, 1 if delta.y > 0.0 else -1)
+			var target := _drag_start_cell + dir
+			if _in_bounds(target):
+				_clear_selection()
+				_attempt_swap(_drag_start_cell, target)
+
+
+func _handle_cell_press(cell: Vector2i, world_pos: Vector2) -> void:
+	_idle_timer = 0.0
+	_clear_hints()
+	_drag_start_cell = cell
+	_drag_start_pos = world_pos
+	_dragging = true
+
+	if _selected_cell.x < 0:
+		_select_cell(cell)
+		return
+	if _selected_cell == cell:
+		_clear_selection()
+		return
+	var diff := (cell - _selected_cell).abs()
+	if diff.x + diff.y == 1:
+		var first := _selected_cell
+		_clear_selection()
+		_dragging = false
+		_attempt_swap(first, cell)
+	else:
+		_select_cell(cell)
+
+
+func _select_cell(cell: Vector2i) -> void:
+	_clear_selection()
+	_selected_cell = cell
+	var tile: DebtTile = _grid[cell.y][cell.x]
+	if tile != null:
+		tile.set_selected(true)
+
+
+func _clear_selection() -> void:
+	if _selected_cell.x >= 0 and _in_bounds(_selected_cell):
+		var tile: DebtTile = _grid[_selected_cell.y][_selected_cell.x]
+		if tile != null:
+			tile.set_selected(false)
+	_selected_cell = Vector2i(-1, -1)
+
+
+func _in_bounds(cell: Vector2i) -> bool:
+	return cell.x >= 0 and cell.x < GRID_SIZE and cell.y >= 0 and cell.y < GRID_SIZE
+
+
+func _attempt_swap(a: Vector2i, b: Vector2i) -> void:
+	var tile_a: DebtTile = _grid[a.y][a.x]
+	var tile_b: DebtTile = _grid[b.y][b.x]
+	if tile_a == null or tile_b == null:
+		return
+
+	_busy = true
+	_idle_timer = 0.0
+	_clear_hints()
+	_sound.play_swap()
+
+	_swap_in_grid(a, b)
+	var tw_a := tile_a.move_to(_cell_to_world(b), 0.16)
+	tile_b.move_to(_cell_to_world(a), 0.16)
+	await tw_a.finished
+
+	var special_combo := _is_special_swap(tile_a, tile_b)
+	var groups := _find_match_groups()
+
+	if not special_combo and groups.is_empty():
+		_sound.play_invalid()
+		_swap_in_grid(a, b)
+		var back_a := tile_a.move_to(_cell_to_world(a), 0.14)
+		tile_b.move_to(_cell_to_world(b), 0.14)
+		await back_a.finished
+		_busy = false
+		return
+
+	_moves_left = maxi(0, _moves_left - 1)
+	_combo_count = 0
+	_update_hud()
+
+	if special_combo:
+		await _execute_special_swap(a, b)
+		await _collapse_and_refill()
+
+	await _resolve_cascades(a, b)
+
+	if not _check_end_state():
+		if _find_valid_move().is_empty():
+			_spawn_popup(BOARD_ORIGIN + Vector2(264.0, 240.0), "SHUFFLING!", Color(0.5, 0.9, 1.0))
+			await get_tree().create_timer(0.35).timeout
+			_shuffle_board()
+	_busy = false
+
+
+func _swap_in_grid(a: Vector2i, b: Vector2i) -> void:
+	var tmp: DebtTile = _grid[a.y][a.x]
+	_grid[a.y][a.x] = _grid[b.y][b.x]
+	_grid[b.y][b.x] = tmp
+	if _grid[a.y][a.x] != null:
+		_grid[a.y][a.x].grid_pos = a
+	if _grid[b.y][b.x] != null:
+		_grid[b.y][b.x].grid_pos = b
+
+
+func _is_special_swap(tile_a: DebtTile, tile_b: DebtTile) -> bool:
+	if tile_a.special == DebtTile.Special.AVALANCHE or tile_b.special == DebtTile.Special.AVALANCHE:
+		return true
+	return tile_a.special != DebtTile.Special.NONE and tile_b.special != DebtTile.Special.NONE
+
+
+func _execute_special_swap(pos_a: Vector2i, pos_b: Vector2i) -> void:
+	var tile_a: DebtTile = _grid[pos_a.y][pos_a.x]
+	var tile_b: DebtTile = _grid[pos_b.y][pos_b.x]
+	if tile_a == null or tile_b == null:
+		return
+
+	_combo_count += 1
+	var to_clear: Dictionary = {}
+	var sa := tile_a.special
+	var sb := tile_b.special
+
+	if sa == DebtTile.Special.AVALANCHE and sb == DebtTile.Special.AVALANCHE:
+		_sound.play_avalanche()
+		_shake_amount = 10.0
+		_spawn_popup(_cell_to_world(pos_b), "TOTAL WIPEOUT!", Color(1.0, 0.88, 0.25))
+		for r in range(GRID_SIZE):
+			for c in range(GRID_SIZE):
+				to_clear[Vector2i(c, r)] = true
+	elif sa == DebtTile.Special.AVALANCHE or sb == DebtTile.Special.AVALANCHE:
+		_sound.play_avalanche()
+		_shake_amount = 7.0
+		var ava_pos := pos_a if sa == DebtTile.Special.AVALANCHE else pos_b
+		var other := tile_b if sa == DebtTile.Special.AVALANCHE else tile_a
+		var target_type := other.debt_type
+		to_clear[ava_pos] = true
+		to_clear[other.grid_pos] = true
+		_spawn_popup(_cell_to_world(ava_pos), "DEBT AVALANCHE!", Color(1.0, 0.86, 0.26))
+		for r in range(GRID_SIZE):
+			for c in range(GRID_SIZE):
+				var t: DebtTile = _grid[r][c]
+				if t != null and t.debt_type == target_type:
+					to_clear[Vector2i(c, r)] = true
+	else:
+		var is_bomb_a := sa == DebtTile.Special.BUDGET_BOMB
+		var is_bomb_b := sb == DebtTile.Special.BUDGET_BOMB
+		to_clear[pos_a] = true
+		to_clear[pos_b] = true
+		if is_bomb_a and is_bomb_b:
+			_sound.play_bomb()
+			_shake_amount = 9.0
+			_spawn_popup(_cell_to_world(pos_b), "MEGA BUDGET BOMB!", Color(1.0, 0.62, 0.16))
+			_add_square(to_clear, pos_b, 2)
+		elif is_bomb_a or is_bomb_b:
+			_sound.play_bomb()
+			_sound.play_snowball()
+			_shake_amount = 8.0
+			_spawn_popup(_cell_to_world(pos_b), "SUPER CROSS BLAST!", Color(0.45, 0.95, 1.0))
+			for d in range(-1, 2):
+				_add_row(to_clear, pos_b.y + d)
+				_add_col(to_clear, pos_b.x + d)
+		else:
+			_sound.play_snowball()
+			_shake_amount = 6.0
+			_spawn_popup(_cell_to_world(pos_b), "SNOWBALL CROSS!", Color(0.45, 0.95, 1.0))
+			_add_row(to_clear, pos_b.y)
+			_add_col(to_clear, pos_b.x)
+
+	await _detonate_cells(to_clear, {})
+
+
+func _resolve_cascades(swap_a: Vector2i, swap_b: Vector2i) -> void:
+	var first_pass := true
+	while true:
+		var groups := _find_match_groups()
+		if groups.is_empty():
+			break
+		_combo_count += 1
+		_sound.play_match(_combo_count)
+
+		var to_clear: Dictionary = {}
+		var spawns: Dictionary = {}
+
+		for group in groups:
+			var cells: Array = group["cells"]
+			var max_h: int = int(group["max_h"])
+			var max_v: int = int(group["max_v"])
+			var debt_type: int = int(group["type"])
+
+			var created_special := DebtTile.Special.NONE
+			if max_h >= 5 or max_v >= 5:
+				created_special = DebtTile.Special.AVALANCHE
+			elif max_h >= 3 and max_v >= 3:
+				created_special = DebtTile.Special.BUDGET_BOMB
+			elif max_h == 4:
+				created_special = DebtTile.Special.SNOWBALL_H
+			elif max_v == 4:
+				created_special = DebtTile.Special.SNOWBALL_V
+
+			if created_special != DebtTile.Special.NONE:
+				var spawn_cell: Vector2i = cells[0]
+				if first_pass:
+					if cells.has(swap_b):
+						spawn_cell = swap_b
+					elif cells.has(swap_a):
+						spawn_cell = swap_a
+				spawns[spawn_cell] = {"type": debt_type, "special": created_special}
+
+			for cell in cells:
+				to_clear[cell] = true
+
+		await _detonate_cells(to_clear, spawns)
+		await _collapse_and_refill()
+		first_pass = false
+
+
+func _detonate_cells(initial_cells: Dictionary, spawns: Dictionary) -> void:
+	var expanded: Dictionary = {}
+	var queue: Array[Vector2i] = []
+	for cell in initial_cells.keys():
+		if _in_bounds(cell):
+			expanded[cell] = true
+			queue.append(cell)
+
+	while not queue.is_empty():
+		var current: Vector2i = queue.pop_front()
+		var tile: DebtTile = _grid[current.y][current.x]
+		if tile == null or spawns.has(current):
+			continue
+		if tile.special == DebtTile.Special.SNOWBALL_H:
+			_sound.play_snowball()
+			_shake_amount = maxf(_shake_amount, 5.0)
+			_spawn_beam(current, true)
+			for c in range(GRID_SIZE):
+				var nxt := Vector2i(c, current.y)
+				if not expanded.has(nxt):
+					expanded[nxt] = true
+					queue.append(nxt)
+		elif tile.special == DebtTile.Special.SNOWBALL_V:
+			_sound.play_snowball()
+			_shake_amount = maxf(_shake_amount, 5.0)
+			_spawn_beam(current, false)
+			for r in range(GRID_SIZE):
+				var nxt := Vector2i(current.x, r)
+				if not expanded.has(nxt):
+					expanded[nxt] = true
+					queue.append(nxt)
+		elif tile.special == DebtTile.Special.BUDGET_BOMB:
+			_sound.play_bomb()
+			_shake_amount = maxf(_shake_amount, 7.0)
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					var nxt := Vector2i(current.x + dx, current.y + dy)
+					if _in_bounds(nxt) and not expanded.has(nxt):
+						expanded[nxt] = true
+						queue.append(nxt)
+		elif tile.special == DebtTile.Special.AVALANCHE:
+			_sound.play_avalanche()
+			_shake_amount = maxf(_shake_amount, 8.0)
+			var pick_type := randi() % _active_types
+			for r in range(GRID_SIZE):
+				for c in range(GRID_SIZE):
+					var t: DebtTile = _grid[r][c]
+					var nxt := Vector2i(c, r)
+					if t != null and t.debt_type == pick_type and not expanded.has(nxt):
+						expanded[nxt] = true
+						queue.append(nxt)
+
+	var cleared_count := 0
+	var sum_pos := Vector2.ZERO
+
+	for cell in expanded.keys():
+		var tile: DebtTile = _grid[cell.y][cell.x]
+		if tile == null:
+			continue
+		cleared_count += 1
+		sum_pos += _cell_to_world(cell)
+		var burst_color := TILE_COLORS[clampi(tile.debt_type, 0, TILE_COLORS.size() - 1)]
+		_spawn_burst(_cell_to_world(cell), burst_color)
+
+		if spawns.has(cell):
+			var info: Dictionary = spawns[cell]
+			var new_special: int = int(info["special"])
+			var new_type: int = int(info["type"])
+			tile.debt_type = new_type
+			var accent := TILE_COLORS[clampi(new_type, 0, TILE_COLORS.size() - 1)]
+			tile.update_visual(_texture_for(new_type, new_special), new_special, accent)
+			_sound.play_power_created()
+			_spawn_popup(
+				_cell_to_world(cell) + Vector2(0, -18),
+				_special_label(new_special),
+				Color(1.0, 0.90, 0.30),
+			)
+		else:
+			_grid[cell.y][cell.x] = null
+			tile.pop_and_free()
+
+	if cleared_count > 0:
+		var mult := 1.0 + float(_combo_count - 1) * 0.5
+		var payoff := int(roundf(float(cleared_count * 100) * mult))
+		_debt_paid += payoff
+		var center := sum_pos / float(cleared_count)
+		var msg := "-%s!" % DebtCrushLevels.format_dollars(payoff)
+		if _combo_count >= 2:
+			msg = "%dx COMBO! %s" % [_combo_count, msg]
+			_hud.set_combo_text("%dx CASCADE COMBO!" % _combo_count)
+		else:
+			_hud.set_combo_text("Crushed %d debt tiles!" % cleared_count)
+		_spawn_popup(center, msg, Color(0.35, 0.98, 0.62))
+		_update_hud()
+
+	await get_tree().create_timer(0.15).timeout
+
+
+func _collapse_and_refill() -> void:
+	var max_wait := 0.0
+	for c in range(GRID_SIZE):
+		var write_row := GRID_SIZE - 1
+		for r in range(GRID_SIZE - 1, -1, -1):
+			var tile: DebtTile = _grid[r][c]
+			if tile != null:
+				if r != write_row:
+					_grid[write_row][c] = tile
+					_grid[r][c] = null
+					tile.grid_pos = Vector2i(c, write_row)
+					var dist := float(write_row - r)
+					var dur := 0.14 + dist * 0.045
+					tile.drop_to(_cell_to_world(Vector2i(c, write_row)), dur)
+					max_wait = maxf(max_wait, dur)
+				write_row -= 1
+
+		var spawn_offset := 1
+		for r in range(write_row, -1, -1):
+			var new_type := randi() % _active_types
+			var tile := _create_tile(Vector2i(c, r), new_type, DebtTile.Special.NONE)
+			var target := _cell_to_world(Vector2i(c, r))
+			tile.position = Vector2(target.x, BOARD_ORIGIN.y - float(spawn_offset) * CELL_SIZE)
+			var dur := 0.18 + float(r + spawn_offset) * 0.032
+			tile.drop_to(target, dur)
+			_grid[r][c] = tile
+			max_wait = maxf(max_wait, dur)
+			spawn_offset += 1
+
+	if max_wait > 0.0:
+		await get_tree().create_timer(max_wait + 0.04).timeout
+
+
+func _find_match_groups() -> Array[Dictionary]:
+	var runs: Array[Dictionary] = []
+
+	for r in range(GRID_SIZE):
+		var c := 0
+		while c < GRID_SIZE:
+			var t: DebtTile = _grid[r][c]
+			if t == null or t.special == DebtTile.Special.AVALANCHE:
+				c += 1
+				continue
+			var run_type := t.debt_type
+			var end_c := c + 1
+			while end_c < GRID_SIZE:
+				var nxt: DebtTile = _grid[r][end_c]
+				if (
+					nxt != null
+					and nxt.special != DebtTile.Special.AVALANCHE
+					and nxt.debt_type == run_type
+				):
+					end_c += 1
+				else:
+					break
+			var length := end_c - c
+			if length >= 3:
+				var cells: Array[Vector2i] = []
+				for x in range(c, end_c):
+					cells.append(Vector2i(x, r))
+				runs.append({"type": run_type, "cells": cells, "horiz": true, "len": length})
+			c = end_c
+
+	for c in range(GRID_SIZE):
+		var r := 0
+		while r < GRID_SIZE:
+			var t: DebtTile = _grid[r][c]
+			if t == null or t.special == DebtTile.Special.AVALANCHE:
+				r += 1
+				continue
+			var run_type := t.debt_type
+			var end_r := r + 1
+			while end_r < GRID_SIZE:
+				var nxt: DebtTile = _grid[end_r][c]
+				if (
+					nxt != null
+					and nxt.special != DebtTile.Special.AVALANCHE
+					and nxt.debt_type == run_type
+				):
+					end_r += 1
+				else:
+					break
+			var length := end_r - r
+			if length >= 3:
+				var cells: Array[Vector2i] = []
+				for y in range(r, end_r):
+					cells.append(Vector2i(c, y))
+				runs.append({"type": run_type, "cells": cells, "horiz": false, "len": length})
+			r = end_r
+
+	var visited: Array[bool] = []
+	visited.resize(runs.size())
+	visited.fill(false)
+	var groups: Array[Dictionary] = []
+
+	for i in range(runs.size()):
+		if visited[i]:
+			continue
+		visited[i] = true
+		var stack: Array[int] = [i]
+		var merged_cells: Dictionary = {}
+		var max_h := 0
+		var max_v := 0
+		var group_type: int = int(runs[i]["type"])
+
+		while not stack.is_empty():
+			var idx: int = stack.pop_back()
+			var run: Dictionary = runs[idx]
+			if bool(run["horiz"]):
+				max_h = maxi(max_h, int(run["len"]))
+			else:
+				max_v = maxi(max_v, int(run["len"]))
+			for cell in run["cells"]:
+				merged_cells[cell] = true
+			for j in range(runs.size()):
+				if visited[j] or int(runs[j]["type"]) != group_type:
+					continue
+				if _runs_overlap(run["cells"], runs[j]["cells"]):
+					visited[j] = true
+					stack.append(j)
+
+		(
+			groups
+			. append(
+				{
+					"type": group_type,
+					"cells": merged_cells.keys(),
+					"max_h": max_h,
+					"max_v": max_v,
+				}
+			)
+		)
+
+	return groups
+
+
+func _runs_overlap(a: Array, b: Array) -> bool:
+	for cell in a:
+		if b.has(cell):
+			return true
+	return false
+
+
+func _find_valid_move() -> Array[Vector2i]:
+	for r in range(GRID_SIZE):
+		for c in range(GRID_SIZE):
+			var cur := Vector2i(c, r)
+			for dir in [Vector2i(1, 0), Vector2i(0, 1)]:
+				var nxt: Vector2i = cur + dir
+				if not _in_bounds(nxt):
+					continue
+				var ta: DebtTile = _grid[cur.y][cur.x]
+				var tb: DebtTile = _grid[nxt.y][nxt.x]
+				if ta == null or tb == null:
+					continue
+				if _is_special_swap(ta, tb):
+					return [cur, nxt]
+				_swap_in_grid(cur, nxt)
+				var has_match := not _find_match_groups().is_empty()
+				_swap_in_grid(cur, nxt)
+				if has_match:
+					return [cur, nxt]
+	return []
+
+
+func _shuffle_board() -> void:
+	for _attempt in range(15):
+		for r in range(GRID_SIZE):
+			for c in range(GRID_SIZE):
+				var tile: DebtTile = _grid[r][c]
+				if tile != null and tile.special == DebtTile.Special.NONE:
+					var new_type := _pick_non_matching_type(r, c)
+					tile.debt_type = new_type
+					(
+						tile
+						. update_visual(
+							_texture_for(new_type, DebtTile.Special.NONE),
+							DebtTile.Special.NONE,
+							TILE_COLORS[new_type],
+						)
+					)
+		if not _find_valid_move().is_empty():
+			return
+
+
+func _show_hint() -> void:
+	if _busy or _game_over:
+		return
+	_clear_hints()
+	var move := _find_valid_move()
+	if move.size() == 2:
+		_hint_cells = move
+		for cell in _hint_cells:
+			var tile: DebtTile = _grid[cell.y][cell.x]
+			if tile != null:
+				tile.set_hinting(true)
+
+
+func _clear_hints() -> void:
+	for cell in _hint_cells:
+		if _in_bounds(cell):
+			var tile: DebtTile = _grid[cell.y][cell.x]
+			if tile != null:
+				tile.set_hinting(false)
+	_hint_cells.clear()
+
+
+func _check_end_state() -> bool:
+	if _debt_paid >= _debt_goal:
+		_game_over = true
+		var move_bonus := _moves_left * 250
+		_debt_paid += move_bonus
+		_update_hud()
+		_sound.play_win()
+		var has_next := _level_index + 1 < DebtCrushLevels.count()
+		_hud.show_overlay(
+			"DEBT CRUSHED!",
+			_star_string(_earned_stars()),
+			(
+				"Goal reached! Unused moves bonus: +%s\nTotal Debt Crushed: %s"
+				% [
+					DebtCrushLevels.format_dollars(move_bonus),
+					DebtCrushLevels.format_dollars(_debt_paid),
+				]
+			),
+			"Next Level" if has_next else "Play Again",
+			func() -> void: _start_level(_level_index + 1 if has_next else 0),
+		)
+		return true
+
+	if _moves_left <= 0:
+		_game_over = true
+		_sound.play_lose()
+		var remaining := maxi(0, _debt_goal - _debt_paid)
+		_hud.show_overlay(
+			"OUT OF MOVES",
+			"☆ ☆ ☆",
+			(
+				"Only %s left to crush! Give it another shot."
+				% DebtCrushLevels.format_dollars(remaining)
+			),
+			"Try Again",
+			func() -> void: _start_level(_level_index),
+		)
+		return true
+
+	return false
+
+
+func _earned_stars() -> int:
+	if _debt_paid >= _star_3:
+		return 3
+	if _debt_paid >= _star_2:
+		return 2
+	if _debt_paid >= _debt_goal:
+		return 1
+	return 0
+
+
+func _star_string(stars: int) -> String:
+	var parts: PackedStringArray = []
+	for i in range(3):
+		parts.append("★" if i < stars else "☆")
+	return " ".join(parts)
+
+
+func _update_hud() -> void:
+	_hud.update_stats(_debt_goal, _debt_paid, _moves_left, _star_string(_earned_stars()))
+
+
+func _add_row(dict: Dictionary, row: int) -> void:
+	if row < 0 or row >= GRID_SIZE:
+		return
+	for c in range(GRID_SIZE):
+		dict[Vector2i(c, row)] = true
+
+
+func _add_col(dict: Dictionary, col: int) -> void:
+	if col < 0 or col >= GRID_SIZE:
+		return
+	for r in range(GRID_SIZE):
+		dict[Vector2i(col, r)] = true
+
+
+func _add_square(dict: Dictionary, center: Vector2i, radius: int) -> void:
+	for dy in range(-radius, radius + 1):
+		for dx in range(-radius, radius + 1):
+			var cell := Vector2i(center.x + dx, center.y + dy)
+			if _in_bounds(cell):
+				dict[cell] = true
+
+
+func _special_label(special: int) -> String:
+	if special == DebtTile.Special.SNOWBALL_H or special == DebtTile.Special.SNOWBALL_V:
+		return "SNOWBALL!"
+	if special == DebtTile.Special.BUDGET_BOMB:
+		return "BUDGET BOMB!"
+	if special == DebtTile.Special.AVALANCHE:
+		return "AVALANCHE!"
+	return ""
+
+
+func _spawn_popup(world_pos: Vector2, text: String, color: Color) -> void:
+	var lbl := Label.new()
+	lbl.text = text
+	lbl.position = world_pos - Vector2(90.0, 18.0)
+	lbl.size = Vector2(180.0, 32.0)
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.add_theme_font_size_override("font_size", 18)
+	lbl.add_theme_color_override("font_color", color)
+	lbl.add_theme_color_override("font_outline_color", Color(0.05, 0.05, 0.12))
+	lbl.add_theme_constant_override("outline_size", 4)
+	_fx_layer.add_child(lbl)
+
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(lbl, "position:y", lbl.position.y - 44.0, 0.72).set_ease(Tween.EASE_OUT)
+	tw.tween_property(lbl, "modulate:a", 0.0, 0.72).set_delay(0.18)
+	tw.chain().tween_callback(lbl.queue_free)
+
+
+func _spawn_burst(world_pos: Vector2, color: Color) -> void:
+	for _i in range(6):
+		var dot := ColorRect.new()
+		dot.size = Vector2(8.0, 8.0)
+		dot.position = world_pos - Vector2(4.0, 4.0)
+		dot.color = color
+		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_fx_layer.add_child(dot)
+		var angle := randf() * TAU
+		var dist := randf_range(24.0, 56.0)
+		var target := dot.position + Vector2(cos(angle), sin(angle)) * dist
+		var tw := create_tween()
+		tw.set_parallel(true)
+		tw.tween_property(dot, "position", target, 0.28).set_ease(Tween.EASE_OUT)
+		tw.tween_property(dot, "modulate:a", 0.0, 0.28)
+		tw.chain().tween_callback(dot.queue_free)
+
+
+func _spawn_beam(cell: Vector2i, horizontal: bool) -> void:
+	var beam := ColorRect.new()
+	beam.color = Color(0.55, 0.95, 1.0, 0.85)
+	beam.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var center := _cell_to_world(cell)
+	if horizontal:
+		beam.position = Vector2(BOARD_ORIGIN.x, center.y - 10.0)
+		beam.size = Vector2(CELL_SIZE * GRID_SIZE, 20.0)
+	else:
+		beam.position = Vector2(center.x - 10.0, BOARD_ORIGIN.y)
+		beam.size = Vector2(20.0, CELL_SIZE * GRID_SIZE)
+	_fx_layer.add_child(beam)
+	var tw := create_tween()
+	tw.tween_property(beam, "modulate:a", 0.0, 0.24)
+	tw.tween_callback(beam.queue_free)
+
+
+func _on_prev_level() -> void:
+	if _level_index > 0:
+		_start_level(_level_index - 1)
+
+
+func _on_next_level() -> void:
+	if _level_index + 1 < DebtCrushLevels.count():
+		_start_level(_level_index + 1)
+
+
+func _on_toggle_mute() -> void:
+	_sound.muted = not _sound.muted
+	_hud.set_muted_label(_sound.muted)
+
+
+class _BoardBackdrop:
+	extends Node2D
+
+	var _origin: Vector2 = Vector2.ZERO
+	var _grid_size: int = 8
+	var _cell_size: float = 66.0
+
+	func setup(origin: Vector2, grid_size: int, cell_size: float) -> void:
+		_origin = origin
+		_grid_size = grid_size
+		_cell_size = cell_size
+		queue_redraw()
+
+	func _draw() -> void:
+		var total := _cell_size * float(_grid_size)
+		var frame_rect := Rect2(_origin - Vector2(12, 12), Vector2(total + 24, total + 24))
+		draw_rect(frame_rect, Color(0.16, 0.20, 0.34, 0.95), true)
+		draw_rect(frame_rect, Color(0.36, 0.48, 0.78, 0.85), false, 3.0)
+
+		for r in range(_grid_size):
+			for c in range(_grid_size):
+				var cell_rect := Rect2(
+					_origin + Vector2(float(c) * _cell_size, float(r) * _cell_size),
+					Vector2(_cell_size, _cell_size),
+				)
+				var is_light := (r + c) % 2 == 0
+				var col := Color(0.14, 0.17, 0.29) if is_light else Color(0.11, 0.14, 0.24)
+				draw_rect(cell_rect.grow(-2.0), col, true)

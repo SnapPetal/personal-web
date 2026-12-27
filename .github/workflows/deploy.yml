@@ -43,7 +43,7 @@ jobs:
         run: scripts/lint-godot.sh
 
   export-godot:
-    name: Export Godot tank game
+    name: Export Godot games
     runs-on: ubuntu-24.04
     container:
       image: barichello/godot-ci:4.7.2
@@ -64,17 +64,25 @@ jobs:
       - name: Validate GDScript with Godot
         run: scripts/validate-godot.sh
 
-      - name: Export Godot web client
+      - name: Export Godot web clients
         run: |
-          mkdir -p build/tankgame
+          mkdir -p build/tankgame build/debtcrush
           godot --headless --path godot/tankgame \
             --export-release "Web" "$GITHUB_WORKSPACE/build/tankgame/index.html"
+          godot --headless --path godot/debtcrush \
+            --export-release "Web" "$GITHUB_WORKSPACE/build/debtcrush/index.html"
 
-      - name: Upload Godot web client
+      - name: Upload Godot tank game web client
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: tankgame-web
           path: build/tankgame
+
+      - name: Upload Godot Debt Crush web client
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: debtcrush-web
+          path: build/debtcrush
 
   publish-static:
     name: Publish static site
@@ -87,11 +95,17 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Download Godot web client
+      - name: Download Godot tank game web client
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: tankgame-web
           path: site/tankgame
+
+      - name: Download Godot Debt Crush web client
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: debtcrush-web
+          path: site/debtcrush
 
       - name: Assemble static site
         run: |
@@ -114,6 +128,7 @@ jobs:
           test -f site/404.html
           test -f site/site-header.css
           test -f site/tankgame/index.html
+          test -f site/debtcrush/index.html
           test -f site/images/profile.png
           test -f site/images/brand/b-tile.svg
           test -f site/images/brand/b-transparent.svg
@@ -157,7 +172,7 @@ jobs:
               --content-type application/wasm \
               --cache-control "public,max-age=300,must-revalidate" \
               --only-show-errors
-          done < <(find site/tankgame -type f -name '*.wasm' -print0)
+          done < <(find site/tankgame site/debtcrush -type f -name '*.wasm' -print0)
           while IFS= read -r -d '' font; do
             key="${font#site/}"
             aws s3 cp "$font" "s3://${WEB_BUCKET}/${key}" \
@@ -194,11 +209,17 @@ jobs:
           java-version: '25'
           cache: maven
 
-      - name: Download Godot web client
+      - name: Download Godot tank game web client
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: tankgame-web
           path: src/main/resources/static/tankgame
+
+      - name: Download Godot Debt Crush web client
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: debtcrush-web
+          path: src/main/resources/static/debtcrush
 
       - name: Build design-system WebJar
         run: mvn -B -f design-system/pom.xml install -DskipTests
