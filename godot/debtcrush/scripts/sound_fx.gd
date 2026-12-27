@@ -43,6 +43,18 @@ func play_lose() -> void:
 	_play_arpeggio([392.0, 349.23, 311.13, 261.63], 0.12, 0.18)
 
 
+func play_ice_crack() -> void:
+	_play_chord([1180.0, 1560.0], 0.11, 0.16)
+
+
+func play_unlock() -> void:
+	_play_arpeggio([620.0, 930.0], 0.045, 0.16)
+
+
+func play_crate_hit() -> void:
+	_play_tone(220.0, 95.0, 0.14, 0.22, "noise_mix")
+
+
 func _play_tone(
 	freq_start: float,
 	freq_end: float,

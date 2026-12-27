@@ -14,9 +14,13 @@ const TILE_VISUAL_SIZE := 58.0
 var grid_pos: Vector2i = Vector2i.ZERO
 var debt_type: int = 0
 var special: int = Special.NONE
+var is_crate: bool = false
+var crate_hp: int = 0
+var locked: bool = false
 
 var _sprite: Sprite2D
 var _shadow: Sprite2D
+var _lock_sprite: Sprite2D
 var _badge_draw: Node2D
 var _base_scale: Vector2 = Vector2.ONE
 var _selected: bool = false
@@ -50,7 +54,48 @@ func setup(
 	_badge_draw.setup(p_special, p_accent_color)
 	add_child(_badge_draw)
 
+	_lock_sprite = Sprite2D.new()
+	_lock_sprite.visible = false
+	add_child(_lock_sprite)
+
 	_apply_texture_scale(p_texture)
+
+
+func set_locked(val: bool, lock_tex: Texture2D = null) -> void:
+	locked = val
+	if _lock_sprite == null:
+		return
+	if lock_tex != null:
+		_lock_sprite.texture = lock_tex
+		var sz := lock_tex.get_size()
+		var max_dim := maxf(sz.x, sz.y)
+		if max_dim > 0.0:
+			var f := (TILE_VISUAL_SIZE + 4.0) / max_dim
+			_lock_sprite.scale = Vector2(f, f)
+	_lock_sprite.visible = locked
+
+
+func set_as_crate(hp: int, crate_tex: Texture2D) -> void:
+	is_crate = true
+	crate_hp = hp
+	debt_type = -1
+	special = Special.NONE
+	_sprite.texture = crate_tex
+	_shadow.texture = crate_tex
+	_apply_texture_scale(crate_tex)
+	set_crate_hp(hp)
+
+
+func set_crate_hp(hp: int) -> void:
+	crate_hp = hp
+	if crate_hp == 1:
+		_sprite.modulate = Color(1.0, 0.80, 0.72)
+		var tw := create_tween()
+		tw.tween_property(self, "rotation", 0.10, 0.05)
+		tw.tween_property(self, "rotation", -0.10, 0.05)
+		tw.tween_property(self, "rotation", 0.0, 0.05)
+	else:
+		_sprite.modulate = Color.WHITE
 
 
 func update_visual(p_texture: Texture2D, p_special: int, p_accent_color: Color) -> void:
