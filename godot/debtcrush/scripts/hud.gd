@@ -6,6 +6,7 @@ signal next_level_requested
 signal restart_requested
 signal hint_requested
 signal mute_toggled
+signal sign_in_requested
 
 var _lbl_level: Label
 var _lbl_subtitle: Label
@@ -14,6 +15,8 @@ var _lbl_paid_total: Label
 var _lbl_moves: Label
 var _lbl_combo: Label
 var _lbl_stars: Label
+var _lbl_save_status: Label
+var _btn_sign_in: Button
 var _progress_bar: ProgressBar
 var _btn_mute: Button
 var _overlay_panel: PanelContainer
@@ -95,6 +98,7 @@ func _build_panel(
 
 	_build_guide_card(vbox, tex_snowball, tex_bomb, tex_avalanche)
 	_build_action_buttons(vbox)
+	_build_save_row(vbox)
 
 
 func _build_debt_card(parent: VBoxContainer) -> void:
@@ -225,6 +229,24 @@ func _build_action_buttons(parent: VBoxContainer) -> void:
 	btn_row.add_child(_btn_mute)
 
 
+func _build_save_row(parent: VBoxContainer) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	parent.add_child(row)
+
+	_lbl_save_status = Label.new()
+	_lbl_save_status.text = "Local Save"
+	_lbl_save_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lbl_save_status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_lbl_save_status.add_theme_font_size_override("font_size", 12)
+	_lbl_save_status.add_theme_color_override("font_color", Color(0.68, 0.78, 0.94))
+	row.add_child(_lbl_save_status)
+
+	_btn_sign_in = _make_button("Sign In", Vector2(88, 28))
+	_btn_sign_in.pressed.connect(func() -> void: sign_in_requested.emit())
+	row.add_child(_btn_sign_in)
+
+
 func _build_overlay() -> void:
 	_overlay_panel = PanelContainer.new()
 	_overlay_panel.position = Vector2(442.0, 178.0)
@@ -280,6 +302,16 @@ func set_combo_text(text: String) -> void:
 
 func set_muted_label(is_muted: bool) -> void:
 	_btn_mute.text = "SFX Off" if is_muted else "SFX On"
+
+
+func set_save_status(is_signed_in: bool, text: String) -> void:
+	_lbl_save_status.text = text
+	if is_signed_in:
+		_lbl_save_status.add_theme_color_override("font_color", Color(0.32, 0.95, 0.58))
+		_btn_sign_in.visible = false
+	else:
+		_lbl_save_status.add_theme_color_override("font_color", Color(0.72, 0.80, 0.95))
+		_btn_sign_in.visible = OS.has_feature("web")
 
 
 func update_stats(debt_goal: int, debt_paid: int, moves_left: int, stars_text: String) -> void:

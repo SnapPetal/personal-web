@@ -10,7 +10,8 @@ final class LoginDestinationRegistry {
             new LoginDestination("/trivia", "Trivia"),
             new LoginDestination("/landscape", "Landscape"),
             new LoginDestination("/budget", "Budget Helper"),
-            new LoginDestination("/skatetricks", "Skate Tricks"));
+            new LoginDestination("/skatetricks", "Skate Tricks"),
+            new LoginDestination("/debtcrush", "Debt Crush"));
 
     private LoginDestinationRegistry() {}
 

@@ -57,7 +57,8 @@ public class SecurityConfig {
                                 "/skatetricks",
                                 "/skatetricks/**",
                                 "/skatetricks-websocket/**",
-                                "/quiz-websocket/**")
+                                "/quiz-websocket/**",
+                                "/api/debtcrush/**")
                         .authenticated()
                         .requestMatchers("/booking/admin/**")
                         .hasRole("ADMIN")

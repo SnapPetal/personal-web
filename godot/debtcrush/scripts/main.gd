@@ -58,6 +58,7 @@ var _tiles_layer: Node2D
 var _fx_layer: Node2D
 var _sound: DebtCrushSound
 var _hud: DebtCrushHud
+var _save: DebtCrushSave
 
 
 func _ready() -> void:
@@ -86,8 +87,13 @@ func _ready() -> void:
 	_hud.restart_requested.connect(func() -> void: _start_level(_level_index))
 	_hud.hint_requested.connect(_show_hint)
 	_hud.mute_toggled.connect(_on_toggle_mute)
+	_hud.sign_in_requested.connect(func() -> void: _save.open_sign_in())
 
-	_start_level(0)
+	_save = DebtCrushSave.new()
+	add_child(_save)
+	_save.progress_updated.connect(_on_save_progress_updated)
+
+	_start_level(_save.highest_unlocked_level)
 
 
 func _load_textures() -> void:
@@ -793,10 +799,12 @@ func _check_end_state() -> bool:
 		_debt_paid += move_bonus
 		_update_hud()
 		_sound.play_win()
+		var stars := _earned_stars()
+		_save.record_level_result(_level_index, _debt_paid, stars, true)
 		var has_next := _level_index + 1 < DebtCrushLevels.count()
 		_hud.show_overlay(
 			"DEBT CRUSHED!",
-			_star_string(_earned_stars()),
+			_star_string(stars),
 			(
 				"Goal reached! Unused moves bonus: +%s\nTotal Debt Crushed: %s"
 				% [
@@ -812,6 +820,7 @@ func _check_end_state() -> bool:
 	if _moves_left <= 0:
 		_game_over = true
 		_sound.play_lose()
+		_save.record_level_result(_level_index, _debt_paid, 0, false)
 		var remaining := maxi(0, _debt_goal - _debt_paid)
 		_hud.show_overlay(
 			"OUT OF MOVES",
@@ -948,6 +957,13 @@ func _on_next_level() -> void:
 func _on_toggle_mute() -> void:
 	_sound.muted = not _sound.muted
 	_hud.set_muted_label(_sound.muted)
+
+
+func _on_save_progress_updated(is_signed_in: bool, status_text: String) -> void:
+	_hud.set_save_status(is_signed_in, status_text)
+	var best := _save.best_stars_for(_level_index)
+	if best > 0 and _debt_paid == 0:
+		_hud.set_combo_text("Best on this level: %s" % _star_string(best))
 
 
 class _BoardBackdrop:
