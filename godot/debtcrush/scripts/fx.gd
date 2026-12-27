@@ -59,3 +59,39 @@ func spawn_beam(
 	var tw := create_tween()
 	tw.tween_property(beam, "modulate:a", 0.0, 0.24)
 	tw.tween_callback(beam.queue_free)
+
+
+static func create_backdrop(origin: Vector2, grid_size: int, cell_size: float) -> Node2D:
+	var backdrop := _BoardBackdrop.new()
+	backdrop.setup(origin, grid_size, cell_size)
+	return backdrop
+
+
+class _BoardBackdrop:
+	extends Node2D
+
+	var _origin: Vector2 = Vector2.ZERO
+	var _grid_size: int = 8
+	var _cell_size: float = 66.0
+
+	func setup(origin: Vector2, grid_size: int, cell_size: float) -> void:
+		_origin = origin
+		_grid_size = grid_size
+		_cell_size = cell_size
+		queue_redraw()
+
+	func _draw() -> void:
+		var total := _cell_size * float(_grid_size)
+		var frame_rect := Rect2(_origin - Vector2(12, 12), Vector2(total + 24, total + 24))
+		draw_rect(frame_rect, Color(0.16, 0.20, 0.34, 0.95), true)
+		draw_rect(frame_rect, Color(0.36, 0.48, 0.78, 0.85), false, 3.0)
+
+		for r in range(_grid_size):
+			for c in range(_grid_size):
+				var cell_rect := Rect2(
+					_origin + Vector2(float(c) * _cell_size, float(r) * _cell_size),
+					Vector2(_cell_size, _cell_size),
+				)
+				var is_light := (r + c) % 2 == 0
+				var col := Color(0.14, 0.17, 0.29) if is_light else Color(0.11, 0.14, 0.24)
+				draw_rect(cell_rect.grow(-2.0), col, true)

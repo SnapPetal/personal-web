@@ -2,8 +2,51 @@ class_name DebtCrushSound
 extends Node
 
 const SAMPLE_RATE := 22050.0
+const MUSIC_PATH := "res://assets/audio/music.ogg"
 
 var muted: bool = false
+var music_muted: bool = false
+
+var _music_player: AudioStreamPlayer
+var _music_started: bool = false
+
+
+func _ready() -> void:
+	_music_player = AudioStreamPlayer.new()
+	_music_player.volume_db = -14.0
+	var stream := load(MUSIC_PATH) as AudioStream
+	if stream != null:
+		if stream is AudioStreamOggVorbis:
+			(stream as AudioStreamOggVorbis).loop = true
+		_music_player.stream = stream
+	_music_player.finished.connect(_on_music_finished)
+	add_child(_music_player)
+	if not OS.has_feature("web"):
+		start_music_if_ready()
+
+
+func start_music_if_ready() -> void:
+	if _music_started or music_muted or _music_player == null or _music_player.stream == null:
+		return
+	_music_started = true
+	_music_player.play()
+
+
+func set_music_muted(val: bool) -> void:
+	music_muted = val
+	if _music_player == null or _music_player.stream == null:
+		return
+	if music_muted:
+		_music_player.stop()
+		_music_started = false
+	else:
+		_music_started = true
+		_music_player.play()
+
+
+func _on_music_finished() -> void:
+	if not music_muted and _music_player != null and _music_player.stream != null:
+		_music_player.play()
 
 
 func play_swap() -> void:

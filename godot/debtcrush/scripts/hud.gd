@@ -6,6 +6,7 @@ signal next_level_requested
 signal restart_requested
 signal hint_requested
 signal mute_toggled
+signal music_toggled
 signal sign_in_requested
 
 var _lbl_level: Label
@@ -19,6 +20,7 @@ var _lbl_save_status: Label
 var _btn_sign_in: Button
 var _progress_bar: ProgressBar
 var _btn_mute: Button
+var _btn_music: Button
 var _overlay_panel: PanelContainer
 var _overlay_title: Label
 var _overlay_body: Label
@@ -223,10 +225,15 @@ func _build_action_buttons(parent: VBoxContainer) -> void:
 	btn_hint.pressed.connect(func() -> void: hint_requested.emit())
 	btn_row.add_child(btn_hint)
 
-	_btn_mute = _make_button("SFX On", Vector2(0, 32))
+	_btn_mute = _make_button("SFX", Vector2(0, 32))
 	_btn_mute.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_btn_mute.pressed.connect(func() -> void: mute_toggled.emit())
 	btn_row.add_child(_btn_mute)
+
+	_btn_music = _make_button("Music", Vector2(0, 32))
+	_btn_music.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_music.pressed.connect(func() -> void: music_toggled.emit())
+	btn_row.add_child(_btn_music)
 
 
 func _build_save_row(parent: VBoxContainer) -> void:
@@ -301,7 +308,11 @@ func set_combo_text(text: String) -> void:
 
 
 func set_muted_label(is_muted: bool) -> void:
-	_btn_mute.text = "SFX Off" if is_muted else "SFX On"
+	_btn_mute.text = "SFX Off" if is_muted else "SFX"
+
+
+func set_music_label(is_muted: bool) -> void:
+	_btn_music.text = "BGM Off" if is_muted else "Music"
 
 
 func set_save_status(is_signed_in: bool, text: String) -> void:

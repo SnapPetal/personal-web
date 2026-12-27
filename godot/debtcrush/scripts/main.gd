@@ -101,6 +101,7 @@ func _ready() -> void:
 	_hud.restart_requested.connect(func() -> void: _start_level(_level_index))
 	_hud.hint_requested.connect(_show_hint)
 	_hud.mute_toggled.connect(_on_toggle_mute)
+	_hud.music_toggled.connect(_on_toggle_music)
 	_hud.sign_in_requested.connect(func() -> void: _save.open_sign_in())
 
 	_save = DebtCrushSave.new()
@@ -131,8 +132,7 @@ func _build_background() -> void:
 	add_child(bg)
 	move_child(bg, 0)
 
-	var board_frame := _BoardBackdrop.new()
-	board_frame.setup(BOARD_ORIGIN, GRID_SIZE, CELL_SIZE)
+	var board_frame := DebtCrushFx.create_backdrop(BOARD_ORIGIN, GRID_SIZE, CELL_SIZE)
 	_board_layer.add_child(board_frame)
 	_board_layer.move_child(board_frame, 0)
 
@@ -323,6 +323,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		var mb := event as InputEventMouseButton
 		if mb.pressed:
+			_sound.start_music_if_ready()
 			var cell := _world_to_cell(mb.position)
 			if cell.x >= 0:
 				_handle_cell_press(cell, mb.position)
@@ -960,38 +961,13 @@ func _on_toggle_mute() -> void:
 	_hud.set_muted_label(_sound.muted)
 
 
+func _on_toggle_music() -> void:
+	_sound.set_music_muted(not _sound.music_muted)
+	_hud.set_music_label(_sound.music_muted)
+
+
 func _on_save_progress_updated(is_signed_in: bool, status_text: String) -> void:
 	_hud.set_save_status(is_signed_in, status_text)
 	var best := _save.best_stars_for(_level_index)
 	if best > 0 and _debt_paid == 0:
 		_hud.set_combo_text("Best on this level: %s" % _star_string(best))
-
-
-class _BoardBackdrop:
-	extends Node2D
-
-	var _origin: Vector2 = Vector2.ZERO
-	var _grid_size: int = 8
-	var _cell_size: float = 66.0
-
-	func setup(origin: Vector2, grid_size: int, cell_size: float) -> void:
-		_origin = origin
-		_grid_size = grid_size
-		_cell_size = cell_size
-		queue_redraw()
-
-	func _draw() -> void:
-		var total := _cell_size * float(_grid_size)
-		var frame_rect := Rect2(_origin - Vector2(12, 12), Vector2(total + 24, total + 24))
-		draw_rect(frame_rect, Color(0.16, 0.20, 0.34, 0.95), true)
-		draw_rect(frame_rect, Color(0.36, 0.48, 0.78, 0.85), false, 3.0)
-
-		for r in range(_grid_size):
-			for c in range(_grid_size):
-				var cell_rect := Rect2(
-					_origin + Vector2(float(c) * _cell_size, float(r) * _cell_size),
-					Vector2(_cell_size, _cell_size),
-				)
-				var is_light := (r + c) % 2 == 0
-				var col := Color(0.14, 0.17, 0.29) if is_light else Color(0.11, 0.14, 0.24)
-				draw_rect(cell_rect.grow(-2.0), col, true)
