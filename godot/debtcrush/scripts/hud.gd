@@ -38,19 +38,19 @@ func _build_panel(
 	tex_avalanche: Texture2D,
 ) -> void:
 	var panel := PanelContainer.new()
-	panel.position = Vector2(24.0, 28.0)
-	panel.size = Vector2(332.0, 584.0)
+	panel.position = Vector2(24.0, 16.0)
+	panel.size = Vector2(332.0, 608.0)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.13, 0.16, 0.28, 0.96)
 	style.border_color = Color(0.32, 0.42, 0.68, 0.65)
 	style.set_border_width_all(2)
 	style.set_corner_radius_all(18)
-	style.set_content_margin_all(16)
+	style.set_content_margin_all(12)
 	panel.add_theme_stylebox_override("panel", style)
 	add_child(panel)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 10)
+	vbox.add_theme_constant_override("separation", 6)
 	panel.add_child(vbox)
 
 	var title := Label.new()
@@ -213,17 +213,17 @@ func _build_action_buttons(parent: VBoxContainer) -> void:
 	btn_row.add_theme_constant_override("separation", 8)
 	parent.add_child(btn_row)
 
-	var btn_restart := _make_button("Restart", Vector2(0, 36))
+	var btn_restart := _make_button("Restart", Vector2(0, 32))
 	btn_restart.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_restart.pressed.connect(func() -> void: restart_requested.emit())
 	btn_row.add_child(btn_restart)
 
-	var btn_hint := _make_button("Hint", Vector2(0, 36))
+	var btn_hint := _make_button("Hint", Vector2(0, 32))
 	btn_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_hint.pressed.connect(func() -> void: hint_requested.emit())
 	btn_row.add_child(btn_hint)
 
-	_btn_mute = _make_button("SFX On", Vector2(0, 36))
+	_btn_mute = _make_button("SFX On", Vector2(0, 32))
 	_btn_mute.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_btn_mute.pressed.connect(func() -> void: mute_toggled.emit())
 	btn_row.add_child(_btn_mute)

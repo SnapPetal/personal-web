@@ -104,8 +104,8 @@ func _ready() -> void:
 	_hud.sign_in_requested.connect(func() -> void: _save.open_sign_in())
 
 	_save = DebtCrushSave.new()
-	add_child(_save)
 	_save.progress_updated.connect(_on_save_progress_updated)
+	add_child(_save)
 
 	_start_level(_save.highest_unlocked_level)
 

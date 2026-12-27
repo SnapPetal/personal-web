@@ -4,7 +4,8 @@ extends Node
 signal progress_updated(signed_in: bool, status_text: String)
 
 const LOCAL_SAVE_PATH := "user://debtcrush_save.json"
-const PROGRESS_ENDPOINT := "/api/debtcrush/progress"
+const DEFAULT_APP_ORIGIN := "https://app.thonbecker.biz"
+const PROGRESS_PATH := "/api/debtcrush/progress"
 
 var highest_unlocked_level: int = 0
 var total_debt_crushed: int = 0
@@ -32,12 +33,24 @@ func _ready() -> void:
 		progress_updated.emit(false, "Local Save")
 
 
+func _api_origin() -> String:
+	if OS.has_feature("web"):
+		var raw: Variant = JavaScriptBridge.eval("window.location.origin")
+		var origin := str(raw) if raw != null else ""
+		if origin.begins_with("http://localhost") or origin.begins_with("http://127.0.0.1"):
+			return origin
+		if origin.begins_with("https://app.thonbecker.biz"):
+			return origin
+	return DEFAULT_APP_ORIGIN
+
+
 func fetch_cloud_progress() -> void:
 	if not OS.has_feature("web"):
 		return
-	var err := _get_req.request(PROGRESS_ENDPOINT)
+	var url := _api_origin() + PROGRESS_PATH
+	var err := _get_req.request(url)
 	if err != OK:
-		progress_updated.emit(false, "Local Save")
+		progress_updated.emit(false, "Sign in to sync saves")
 
 
 func record_level_result(level_index: int, debt_paid: int, stars: int, won: bool) -> void:
@@ -58,7 +71,7 @@ func record_level_result(level_index: int, debt_paid: int, stars: int, won: bool
 	if OS.has_feature("web") and signed_in:
 		_push_level_result(level_index, debt_paid, stars, won)
 	else:
-		progress_updated.emit(signed_in, "Cloud Save On" if signed_in else "Local Save")
+		progress_updated.emit(signed_in, "Cloud Save On" if signed_in else "Sign in to sync saves")
 
 
 func best_stars_for(level_index: int) -> int:
@@ -72,12 +85,16 @@ func best_paid_for(level_index: int) -> int:
 
 
 func open_sign_in() -> void:
+	var login_url := _api_origin() + "/auth/login?redirect=/debtcrush"
 	if OS.has_feature("web"):
-		JavaScriptBridge.eval("window.location.href = '/auth/login?redirect=/debtcrush'")
+		var js := "window.top.location.assign(%s);" % JSON.stringify(login_url)
+		JavaScriptBridge.eval(js)
+	else:
+		OS.shell_open(login_url)
 
 
 func _push_level_result(level_index: int, debt_paid: int, stars: int, won: bool) -> void:
-	var url := "%s/levels/%d" % [PROGRESS_ENDPOINT, level_index]
+	var url := "%s%s/levels/%d" % [_api_origin(), PROGRESS_PATH, level_index]
 	var headers := PackedStringArray(["Content-Type: application/json"])
 	var csrf := _read_csrf_cookie()
 	if not csrf.is_empty():
