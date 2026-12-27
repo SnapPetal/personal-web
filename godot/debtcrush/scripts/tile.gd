@@ -9,7 +9,7 @@ enum Special {
 	AVALANCHE,
 }
 
-const TILE_VISUAL_SIZE := 58.0
+const DEFAULT_TILE_VISUAL_SIZE := 58.0
 
 var grid_pos: Vector2i = Vector2i.ZERO
 var debt_type: int = 0
@@ -22,6 +22,7 @@ var _sprite: Sprite2D
 var _shadow: Sprite2D
 var _lock_sprite: Sprite2D
 var _badge_draw: Node2D
+var _visual_size: float = DEFAULT_TILE_VISUAL_SIZE
 var _base_scale: Vector2 = Vector2.ONE
 var _selected: bool = false
 var _hinting: bool = false
@@ -61,18 +62,30 @@ func setup(
 	_apply_texture_scale(p_texture)
 
 
+func set_cell_size(cell_size: float) -> void:
+	_visual_size = maxf(24.0, cell_size - 8.0)
+	if _sprite != null and _sprite.texture != null:
+		_apply_texture_scale(_sprite.texture)
+	if _lock_sprite != null and _lock_sprite.texture != null:
+		_apply_lock_scale(_lock_sprite.texture)
+
+
 func set_locked(val: bool, lock_tex: Texture2D = null) -> void:
 	locked = val
 	if _lock_sprite == null:
 		return
 	if lock_tex != null:
 		_lock_sprite.texture = lock_tex
-		var sz := lock_tex.get_size()
-		var max_dim := maxf(sz.x, sz.y)
-		if max_dim > 0.0:
-			var f := (TILE_VISUAL_SIZE + 4.0) / max_dim
-			_lock_sprite.scale = Vector2(f, f)
+		_apply_lock_scale(lock_tex)
 	_lock_sprite.visible = locked
+
+
+func _apply_lock_scale(lock_tex: Texture2D) -> void:
+	var sz := lock_tex.get_size()
+	var max_dim := maxf(sz.x, sz.y)
+	if max_dim > 0.0:
+		var f := (_visual_size + 4.0) / max_dim
+		_lock_sprite.scale = Vector2(f, f)
 
 
 func set_as_crate(hp: int, crate_tex: Texture2D) -> void:
@@ -114,7 +127,7 @@ func _apply_texture_scale(tex: Texture2D) -> void:
 	var tex_size := tex.get_size()
 	var max_dim := maxf(tex_size.x, tex_size.y)
 	if max_dim > 0.0:
-		var factor := TILE_VISUAL_SIZE / max_dim
+		var factor := _visual_size / max_dim
 		_base_scale = Vector2(factor, factor)
 		_sprite.scale = _base_scale
 		_shadow.scale = _base_scale

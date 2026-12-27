@@ -112,3 +112,25 @@ static func _runs_overlap(a: Array, b: Array) -> bool:
 		if b.has(cell):
 			return true
 	return false
+
+
+static func add_row(dict: Dictionary, row: int, grid_size: int) -> void:
+	if row < 0 or row >= grid_size:
+		return
+	for c in range(grid_size):
+		dict[Vector2i(c, row)] = true
+
+
+static func add_col(dict: Dictionary, col: int, grid_size: int) -> void:
+	if col < 0 or col >= grid_size:
+		return
+	for r in range(grid_size):
+		dict[Vector2i(col, r)] = true
+
+
+static func add_square(dict: Dictionary, center: Vector2i, radius: int, grid_size: int) -> void:
+	for dy in range(-radius, radius + 1):
+		for dx in range(-radius, radius + 1):
+			var cell := Vector2i(center.x + dx, center.y + dy)
+			if cell.x >= 0 and cell.x < grid_size and cell.y >= 0 and cell.y < grid_size:
+				dict[cell] = true

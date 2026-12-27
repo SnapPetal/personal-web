@@ -9,6 +9,11 @@ signal mute_toggled
 signal music_toggled
 signal sign_in_requested
 
+var _main_panel: PanelContainer
+var _main_vbox: VBoxContainer
+var _bottom_panel: PanelContainer
+var _bottom_vbox: VBoxContainer
+var _title_lbl: Label
 var _lbl_level: Label
 var _lbl_subtitle: Label
 var _lbl_debt_remaining: Label
@@ -21,6 +26,9 @@ var _btn_sign_in: Button
 var _progress_bar: ProgressBar
 var _btn_mute: Button
 var _btn_music: Button
+var _guide_card: PanelContainer
+var _btn_row: HBoxContainer
+var _save_row: HBoxContainer
 var _overlay_panel: PanelContainer
 var _overlay_title: Label
 var _overlay_body: Label
@@ -31,6 +39,7 @@ var _overlay_primary_btn: Button
 func setup(tex_snowball: Texture2D, tex_bomb: Texture2D, tex_avalanche: Texture2D) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build_panel(tex_snowball, tex_bomb, tex_avalanche)
+	_build_bottom_panel()
 	_build_overlay()
 
 
@@ -39,35 +48,29 @@ func _build_panel(
 	tex_bomb: Texture2D,
 	tex_avalanche: Texture2D,
 ) -> void:
-	var panel := PanelContainer.new()
-	panel.position = Vector2(24.0, 16.0)
-	panel.size = Vector2(332.0, 608.0)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.13, 0.16, 0.28, 0.96)
-	style.border_color = Color(0.32, 0.42, 0.68, 0.65)
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(18)
-	style.set_content_margin_all(12)
-	panel.add_theme_stylebox_override("panel", style)
-	add_child(panel)
+	_main_panel = PanelContainer.new()
+	_main_panel.position = Vector2(24.0, 16.0)
+	_main_panel.size = Vector2(332.0, 608.0)
+	_main_panel.add_theme_stylebox_override("panel", _make_panel_style(12))
+	add_child(_main_panel)
 
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 6)
-	panel.add_child(vbox)
+	_main_vbox = VBoxContainer.new()
+	_main_vbox.add_theme_constant_override("separation", 6)
+	_main_panel.add_child(_main_vbox)
 
-	var title := Label.new()
-	title.text = "DEBT CRUSH"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 30)
-	title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.30))
-	vbox.add_child(title)
+	_title_lbl = Label.new()
+	_title_lbl.text = "DEBT CRUSH"
+	_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title_lbl.add_theme_font_size_override("font_size", 30)
+	_title_lbl.add_theme_color_override("font_color", Color(1.0, 0.85, 0.30))
+	_main_vbox.add_child(_title_lbl)
 
 	var level_row := HBoxContainer.new()
 	level_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	level_row.add_theme_constant_override("separation", 8)
-	vbox.add_child(level_row)
+	_main_vbox.add_child(level_row)
 
-	var btn_prev := _make_button("<", Vector2(34, 30))
+	var btn_prev := _make_button("<", Vector2(36, 32))
 	btn_prev.pressed.connect(func() -> void: prev_level_requested.emit())
 	level_row.add_child(btn_prev)
 
@@ -78,7 +81,7 @@ func _build_panel(
 	_lbl_level.add_theme_color_override("font_color", Color(0.88, 0.93, 1.0))
 	level_row.add_child(_lbl_level)
 
-	var btn_next := _make_button(">", Vector2(34, 30))
+	var btn_next := _make_button(">", Vector2(36, 32))
 	btn_next.pressed.connect(func() -> void: next_level_requested.emit())
 	level_row.add_child(btn_next)
 
@@ -86,28 +89,49 @@ func _build_panel(
 	_lbl_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_lbl_subtitle.add_theme_font_size_override("font_size", 12)
 	_lbl_subtitle.add_theme_color_override("font_color", Color(0.68, 0.76, 0.92))
-	vbox.add_child(_lbl_subtitle)
+	_main_vbox.add_child(_lbl_subtitle)
 
-	_build_debt_card(vbox)
-	_build_stats_row(vbox)
+	_build_debt_card(_main_vbox)
+	_build_stats_row(_main_vbox)
 
 	_lbl_combo = Label.new()
 	_lbl_combo.text = "Match 3+ to crush debt!"
 	_lbl_combo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_lbl_combo.add_theme_font_size_override("font_size", 14)
 	_lbl_combo.add_theme_color_override("font_color", Color(0.55, 0.88, 1.0))
-	vbox.add_child(_lbl_combo)
+	_main_vbox.add_child(_lbl_combo)
 
-	_build_guide_card(vbox, tex_snowball, tex_bomb, tex_avalanche)
-	_build_action_buttons(vbox)
-	_build_save_row(vbox)
+	_build_guide_card(_main_vbox, tex_snowball, tex_bomb, tex_avalanche)
+	_build_action_buttons(_main_vbox)
+	_build_save_row(_main_vbox)
+
+
+func _build_bottom_panel() -> void:
+	_bottom_panel = PanelContainer.new()
+	_bottom_panel.visible = false
+	_bottom_panel.add_theme_stylebox_override("panel", _make_panel_style(10))
+	add_child(_bottom_panel)
+
+	_bottom_vbox = VBoxContainer.new()
+	_bottom_vbox.add_theme_constant_override("separation", 8)
+	_bottom_panel.add_child(_bottom_vbox)
+
+
+func _make_panel_style(margin: int) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.13, 0.16, 0.28, 0.96)
+	style.border_color = Color(0.32, 0.42, 0.68, 0.65)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(18)
+	style.set_content_margin_all(margin)
+	return style
 
 
 func _build_debt_card(parent: VBoxContainer) -> void:
 	var debt_card := _make_card(Color(0.10, 0.13, 0.23))
 	parent.add_child(debt_card)
 	var debt_box := VBoxContainer.new()
-	debt_box.add_theme_constant_override("separation", 4)
+	debt_box.add_theme_constant_override("separation", 3)
 	debt_card.add_child(debt_box)
 
 	var debt_hdr := Label.new()
@@ -124,7 +148,7 @@ func _build_debt_card(parent: VBoxContainer) -> void:
 	debt_box.add_child(_lbl_debt_remaining)
 
 	_progress_bar = ProgressBar.new()
-	_progress_bar.custom_minimum_size = Vector2(0, 18)
+	_progress_bar.custom_minimum_size = Vector2(0, 16)
 	_progress_bar.show_percentage = false
 	var pb_bg := StyleBoxFlat.new()
 	pb_bg.bg_color = Color(0.18, 0.22, 0.36)
@@ -138,7 +162,7 @@ func _build_debt_card(parent: VBoxContainer) -> void:
 
 	_lbl_stars = Label.new()
 	_lbl_stars.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_lbl_stars.add_theme_font_size_override("font_size", 18)
+	_lbl_stars.add_theme_font_size_override("font_size", 17)
 	_lbl_stars.add_theme_color_override("font_color", Color(1.0, 0.84, 0.25))
 	debt_box.add_child(_lbl_stars)
 
@@ -192,11 +216,11 @@ func _build_guide_card(
 	tex_bomb: Texture2D,
 	tex_avalanche: Texture2D,
 ) -> void:
-	var guide_card := _make_card(Color(0.10, 0.13, 0.23))
-	parent.add_child(guide_card)
+	_guide_card = _make_card(Color(0.10, 0.13, 0.23))
+	parent.add_child(_guide_card)
 	var guide_box := VBoxContainer.new()
 	guide_box.add_theme_constant_override("separation", 6)
-	guide_card.add_child(guide_box)
+	_guide_card.add_child(guide_box)
 
 	var guide_hdr := Label.new()
 	guide_hdr.text = "POWER-UPS"
@@ -211,35 +235,35 @@ func _build_guide_card(
 
 
 func _build_action_buttons(parent: VBoxContainer) -> void:
-	var btn_row := HBoxContainer.new()
-	btn_row.add_theme_constant_override("separation", 8)
-	parent.add_child(btn_row)
+	_btn_row = HBoxContainer.new()
+	_btn_row.add_theme_constant_override("separation", 8)
+	parent.add_child(_btn_row)
 
 	var btn_restart := _make_button("Restart", Vector2(0, 32))
 	btn_restart.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_restart.pressed.connect(func() -> void: restart_requested.emit())
-	btn_row.add_child(btn_restart)
+	_btn_row.add_child(btn_restart)
 
 	var btn_hint := _make_button("Hint", Vector2(0, 32))
 	btn_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_hint.pressed.connect(func() -> void: hint_requested.emit())
-	btn_row.add_child(btn_hint)
+	_btn_row.add_child(btn_hint)
 
 	_btn_mute = _make_button("SFX", Vector2(0, 32))
 	_btn_mute.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_btn_mute.pressed.connect(func() -> void: mute_toggled.emit())
-	btn_row.add_child(_btn_mute)
+	_btn_row.add_child(_btn_mute)
 
 	_btn_music = _make_button("Music", Vector2(0, 32))
 	_btn_music.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_btn_music.pressed.connect(func() -> void: music_toggled.emit())
-	btn_row.add_child(_btn_music)
+	_btn_row.add_child(_btn_music)
 
 
 func _build_save_row(parent: VBoxContainer) -> void:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	parent.add_child(row)
+	_save_row = HBoxContainer.new()
+	_save_row.add_theme_constant_override("separation", 8)
+	parent.add_child(_save_row)
 
 	_lbl_save_status = Label.new()
 	_lbl_save_status.text = "Local Save"
@@ -247,11 +271,11 @@ func _build_save_row(parent: VBoxContainer) -> void:
 	_lbl_save_status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_lbl_save_status.add_theme_font_size_override("font_size", 12)
 	_lbl_save_status.add_theme_color_override("font_color", Color(0.68, 0.78, 0.94))
-	row.add_child(_lbl_save_status)
+	_save_row.add_child(_lbl_save_status)
 
-	_btn_sign_in = _make_button("Sign In", Vector2(88, 28))
+	_btn_sign_in = _make_button("Sign In", Vector2(88, 30))
 	_btn_sign_in.pressed.connect(func() -> void: sign_in_requested.emit())
-	row.add_child(_btn_sign_in)
+	_save_row.add_child(_btn_sign_in)
 
 
 func _build_overlay() -> void:
@@ -295,6 +319,122 @@ func _build_overlay() -> void:
 	_overlay_primary_btn = _make_button("Next Level", Vector2(200, 44))
 	_overlay_primary_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(_overlay_primary_btn)
+
+
+static func compute_layout(vp: Vector2, grid_size: int) -> Dictionary:
+	var is_portrait := vp.y > vp.x * 1.05
+	var ui_scale := clampf(vp.x / 440.0, 1.0, 2.4) if is_portrait else 1.0
+	var top_h := 220.0 * ui_scale
+	var bottom_h := 104.0 * ui_scale
+	var cell_size := 66.0
+	var board_origin := Vector2(388.0, 56.0)
+	if is_portrait:
+		var pad := 16.0 * ui_scale
+		var avail_w := vp.x - pad * 2.0
+		var avail_h := vp.y - top_h - bottom_h - pad * 2.5
+		var board_px := maxf(240.0, minf(avail_w, avail_h))
+		cell_size = floorf(board_px / float(grid_size))
+		var actual_px := cell_size * float(grid_size)
+		var stack_h := top_h + pad * 0.8 + actual_px + pad * 0.8 + bottom_h
+		var start_y := maxf(pad * 0.6, (vp.y - stack_h) * 0.5)
+		board_origin = Vector2(
+			(vp.x - actual_px) * 0.5,
+			start_y + top_h + pad * 0.8,
+		)
+	else:
+		var avail_h := vp.y - 64.0
+		var avail_w := vp.x - 396.0
+		var board_px := clampf(minf(avail_w, avail_h), 320.0, 560.0)
+		cell_size = floorf(board_px / float(grid_size))
+		var actual_px := cell_size * float(grid_size)
+		var total_w := 364.0 + actual_px
+		var left_x := maxf(16.0, (vp.x - total_w) * 0.5)
+		board_origin = Vector2(left_x + 364.0, maxf(24.0, (vp.y - actual_px) * 0.5))
+	return {
+		"is_portrait": is_portrait,
+		"ui_scale": ui_scale,
+		"cell_size": cell_size,
+		"board_origin": board_origin,
+		"board_px": cell_size * float(grid_size),
+		"top_h": top_h,
+		"bottom_h": bottom_h,
+	}
+
+
+func apply_layout(
+	vp: Vector2,
+	is_portrait: bool,
+	board_origin: Vector2,
+	board_px: float,
+	top_h: float,
+	bottom_h: float,
+) -> void:
+	if is_portrait:
+		var s := clampf(vp.x / 440.0, 1.0, 2.4)
+		var pad := 16.0 * s
+		_guide_card.visible = false
+		_lbl_subtitle.visible = false
+		_title_lbl.add_theme_font_size_override("font_size", int(24.0 * s))
+		_lbl_level.add_theme_font_size_override("font_size", int(16.0 * s))
+		_lbl_debt_remaining.add_theme_font_size_override("font_size", int(28.0 * s))
+		_lbl_moves.add_theme_font_size_override("font_size", int(24.0 * s))
+		_lbl_paid_total.add_theme_font_size_override("font_size", int(20.0 * s))
+		_lbl_combo.add_theme_font_size_override("font_size", int(14.0 * s))
+		_lbl_stars.add_theme_font_size_override("font_size", int(16.0 * s))
+		_lbl_save_status.add_theme_font_size_override("font_size", int(13.0 * s))
+		_reparent_row(_btn_row, _bottom_vbox)
+		_reparent_row(_save_row, _bottom_vbox)
+		_set_action_button_style(36.0 * s, int(14.0 * s))
+		_main_panel.position = Vector2(pad, board_origin.y - top_h - pad * 0.8)
+		_main_panel.size = Vector2(vp.x - pad * 2.0, top_h)
+		_bottom_panel.visible = true
+		_bottom_panel.position = Vector2(pad, board_origin.y + board_px + pad * 0.8)
+		_bottom_panel.size = Vector2(vp.x - pad * 2.0, bottom_h)
+	else:
+		_guide_card.visible = true
+		_lbl_subtitle.visible = true
+		_title_lbl.add_theme_font_size_override("font_size", 30)
+		_lbl_level.add_theme_font_size_override("font_size", 15)
+		_lbl_debt_remaining.add_theme_font_size_override("font_size", 32)
+		_lbl_moves.add_theme_font_size_override("font_size", 28)
+		_lbl_paid_total.add_theme_font_size_override("font_size", 22)
+		_lbl_combo.add_theme_font_size_override("font_size", 14)
+		_lbl_stars.add_theme_font_size_override("font_size", 17)
+		_lbl_save_status.add_theme_font_size_override("font_size", 12)
+		_reparent_row(_btn_row, _main_vbox)
+		_reparent_row(_save_row, _main_vbox)
+		_set_action_button_style(32.0, 14)
+		_bottom_panel.visible = false
+		var panel_x := maxf(16.0, board_origin.x - 364.0)
+		var panel_y := maxf(16.0, (vp.y - 608.0) * 0.5)
+		_main_panel.position = Vector2(panel_x, panel_y)
+		_main_panel.size = Vector2(332.0, 608.0)
+
+	var overlay_w := minf(board_px * 0.92, vp.x - 32.0)
+	var overlay_h := 280.0
+	_overlay_panel.size = Vector2(overlay_w, overlay_h)
+	_overlay_panel.position = Vector2(
+		board_origin.x + (board_px - overlay_w) * 0.5,
+		board_origin.y + (board_px - overlay_h) * 0.5,
+	)
+
+
+func _reparent_row(row: Control, target: VBoxContainer) -> void:
+	if row.get_parent() == target:
+		return
+	if row.get_parent() != null:
+		row.get_parent().remove_child(row)
+	target.add_child(row)
+
+
+func _set_action_button_style(h: float, font_sz: int) -> void:
+	for child in _btn_row.get_children():
+		if child is Button:
+			var b := child as Button
+			b.custom_minimum_size.y = h
+			b.add_theme_font_size_override("font_size", font_sz)
+	_btn_sign_in.custom_minimum_size.y = h - 2.0
+	_btn_sign_in.add_theme_font_size_override("font_size", font_sz)
 
 
 func set_level_header(level_text: String, subtitle: String) -> void:
@@ -365,7 +505,7 @@ func _make_card(bg_color: Color) -> PanelContainer:
 	var st := StyleBoxFlat.new()
 	st.bg_color = bg_color
 	st.set_corner_radius_all(12)
-	st.set_content_margin_all(10)
+	st.set_content_margin_all(8)
 	card.add_theme_stylebox_override("panel", st)
 	return card
 

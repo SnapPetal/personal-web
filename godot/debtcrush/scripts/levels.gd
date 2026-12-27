@@ -132,3 +132,17 @@ static func format_dollars(amount: int) -> String:
 		idx = start
 	parts.reverse()
 	return "%s$%s" % [sign_str, ",".join(parts)]
+
+
+static func star_string(stars: int) -> String:
+	return "STARS: %d / 3" % clampi(stars, 0, 3)
+
+
+static func special_label(special: int) -> String:
+	if special == DebtTile.Special.SNOWBALL_H or special == DebtTile.Special.SNOWBALL_V:
+		return "SNOWBALL!"
+	if special == DebtTile.Special.BUDGET_BOMB:
+		return "BUDGET BOMB!"
+	if special == DebtTile.Special.AVALANCHE:
+		return "AVALANCHE!"
+	return ""

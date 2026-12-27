@@ -1,9 +1,6 @@
 extends Node2D
 
 const GRID_SIZE := 8
-const CELL_SIZE := 66.0
-const BOARD_ORIGIN := Vector2(388.0, 56.0)
-const DRAG_THRESHOLD := 22.0
 const HINT_IDLE_SECONDS := 4.5
 
 const TILE_PATHS: Array[String] = [
@@ -63,6 +60,11 @@ var _idle_timer: float = 0.0
 var _hint_cells: Array[Vector2i] = []
 
 var _shake_amount: float = 0.0
+var _cell_size: float = 66.0
+var _board_origin: Vector2 = Vector2(388.0, 56.0)
+var _drag_threshold: float = 22.0
+var _bg_rect: ColorRect
+var _board_backdrop: Node2D
 var _board_layer: Node2D
 var _tiles_layer: Node2D
 var _ice_layer: Node2D
@@ -108,6 +110,8 @@ func _ready() -> void:
 	_save.progress_updated.connect(_on_save_progress_updated)
 	add_child(_save)
 
+	get_viewport().size_changed.connect(_apply_layout)
+	_apply_layout()
 	_start_level(_save.highest_unlocked_level)
 
 
@@ -125,16 +129,66 @@ func _load_textures() -> void:
 
 
 func _build_background() -> void:
-	var bg := ColorRect.new()
-	bg.size = Vector2(960.0, 640.0)
-	bg.color = Color(0.09, 0.11, 0.20)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bg)
-	move_child(bg, 0)
+	_bg_rect = ColorRect.new()
+	_bg_rect.size = Vector2(960.0, 640.0)
+	_bg_rect.color = Color(0.09, 0.11, 0.20)
+	_bg_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_bg_rect)
+	move_child(_bg_rect, 0)
 
-	var board_frame := DebtCrushFx.create_backdrop(BOARD_ORIGIN, GRID_SIZE, CELL_SIZE)
-	_board_layer.add_child(board_frame)
-	_board_layer.move_child(board_frame, 0)
+	_board_backdrop = DebtCrushFx.create_backdrop(_board_origin, GRID_SIZE, _cell_size)
+	_board_layer.add_child(_board_backdrop)
+	_board_layer.move_child(_board_backdrop, 0)
+
+
+func _apply_layout() -> void:
+	var vp := get_viewport_rect().size
+	if vp.x <= 0.0 or vp.y <= 0.0:
+		return
+	if _bg_rect != null:
+		_bg_rect.size = vp
+
+	var layout := DebtCrushHud.compute_layout(vp, GRID_SIZE)
+	_cell_size = float(layout["cell_size"])
+	_board_origin = layout["board_origin"]
+	_drag_threshold = maxf(16.0, _cell_size * 0.30)
+
+	if _board_backdrop != null:
+		_board_backdrop.setup(_board_origin, GRID_SIZE, _cell_size)
+	if _hud != null:
+		(
+			_hud
+			. apply_layout(
+				vp,
+				bool(layout["is_portrait"]),
+				_board_origin,
+				float(layout["board_px"]),
+				float(layout["top_h"]),
+				float(layout["bottom_h"]),
+			)
+		)
+	_reposition_board()
+
+
+func _reposition_board() -> void:
+	if _grid.is_empty():
+		return
+	for r in range(GRID_SIZE):
+		for c in range(GRID_SIZE):
+			var cell := Vector2i(c, r)
+			var tile: DebtTile = _grid[r][c]
+			if tile != null:
+				tile.set_cell_size(_cell_size)
+				tile.position = _cell_to_world(cell)
+			if r < _ice_sprites.size() and c < _ice_sprites[r].size():
+				var ice_sp: Sprite2D = _ice_sprites[r][c]
+				if ice_sp != null and ice_sp.texture != null:
+					ice_sp.position = _cell_to_world(cell)
+					var sz := ice_sp.texture.get_size()
+					var max_dim := maxf(sz.x, sz.y)
+					if max_dim > 0.0:
+						var f := (_cell_size - 2.0) / max_dim
+						ice_sp.scale = Vector2(f, f)
 
 
 func _start_level(index: int) -> void:
@@ -204,7 +258,7 @@ func _rebuild_grid(level_data: Dictionary) -> void:
 				if lock_cells.has(cell):
 					tile.set_locked(true, _tex_lock)
 			var target := _cell_to_world(cell)
-			tile.position = target + Vector2(0.0, -CELL_SIZE * (2.0 + float(GRID_SIZE - r) * 0.35))
+			tile.position = target + Vector2(0.0, -_cell_size * (2.0 + float(GRID_SIZE - r) * 0.35))
 			tile.drop_to(target, 0.28 + float(r) * 0.025)
 			_grid[r][c] = tile
 
@@ -234,7 +288,7 @@ func _set_ice(cell: Vector2i, hp: int) -> void:
 	var sz := tex.get_size()
 	var max_dim := maxf(sz.x, sz.y)
 	if max_dim > 0.0:
-		var f := (CELL_SIZE - 2.0) / max_dim
+		var f := (_cell_size - 2.0) / max_dim
 		existing.scale = Vector2(f, f)
 
 
@@ -267,6 +321,7 @@ func _create_tile(cell: Vector2i, debt_type: int, special: int) -> DebtTile:
 	var tex := _texture_for(debt_type, special)
 	var accent := TILE_COLORS[clampi(debt_type, 0, TILE_COLORS.size() - 1)]
 	tile.setup(cell, debt_type, special, tex, accent)
+	tile.set_cell_size(_cell_size)
 	tile.position = _cell_to_world(cell)
 	_tiles_layer.add_child(tile)
 	return tile
@@ -284,18 +339,18 @@ func _texture_for(debt_type: int, special: int) -> Texture2D:
 
 func _cell_to_world(cell: Vector2i) -> Vector2:
 	return (
-		BOARD_ORIGIN
+		_board_origin
 		+ Vector2(
-			(float(cell.x) + 0.5) * CELL_SIZE,
-			(float(cell.y) + 0.5) * CELL_SIZE,
+			(float(cell.x) + 0.5) * _cell_size,
+			(float(cell.y) + 0.5) * _cell_size,
 		)
 	)
 
 
 func _world_to_cell(pos: Vector2) -> Vector2i:
-	var local := pos - BOARD_ORIGIN
-	var col := int(floorf(local.x / CELL_SIZE))
-	var row := int(floorf(local.y / CELL_SIZE))
+	var local := pos - _board_origin
+	var col := int(floorf(local.x / _cell_size))
+	var row := int(floorf(local.y / _cell_size))
 	if col < 0 or col >= GRID_SIZE or row < 0 or row >= GRID_SIZE:
 		return Vector2i(-1, -1)
 	return Vector2i(col, row)
@@ -332,7 +387,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and _dragging:
 		var mm := event as InputEventMouseMotion
 		var delta := mm.position - _drag_start_pos
-		if delta.length() >= DRAG_THRESHOLD:
+		if delta.length() >= _drag_threshold:
 			_dragging = false
 			var dir := Vector2i.ZERO
 			if absf(delta.x) > absf(delta.y):
@@ -435,7 +490,8 @@ func _attempt_swap(a: Vector2i, b: Vector2i) -> void:
 
 	if not _check_end_state():
 		if _find_valid_move().is_empty():
-			_spawn_popup(BOARD_ORIGIN + Vector2(264.0, 240.0), "SHUFFLING!", Color(0.5, 0.9, 1.0))
+			var center := _board_origin + Vector2(_cell_size * 4.0, _cell_size * 4.0)
+			_spawn_popup(center, "SHUFFLING!", Color(0.5, 0.9, 1.0))
 			await get_tree().create_timer(0.35).timeout
 			_shuffle_board()
 	_busy = false
@@ -498,21 +554,21 @@ func _execute_special_swap(pos_a: Vector2i, pos_b: Vector2i) -> void:
 			_sound.play_bomb()
 			_shake_amount = 9.0
 			_spawn_popup(_cell_to_world(pos_b), "MEGA BUDGET BOMB!", Color(1.0, 0.62, 0.16))
-			_add_square(to_clear, pos_b, 2)
+			DebtCrushMatcher.add_square(to_clear, pos_b, 2, GRID_SIZE)
 		elif is_bomb_a or is_bomb_b:
 			_sound.play_bomb()
 			_sound.play_snowball()
 			_shake_amount = 8.0
 			_spawn_popup(_cell_to_world(pos_b), "SUPER CROSS BLAST!", Color(0.45, 0.95, 1.0))
 			for d in range(-1, 2):
-				_add_row(to_clear, pos_b.y + d)
-				_add_col(to_clear, pos_b.x + d)
+				DebtCrushMatcher.add_row(to_clear, pos_b.y + d, GRID_SIZE)
+				DebtCrushMatcher.add_col(to_clear, pos_b.x + d, GRID_SIZE)
 		else:
 			_sound.play_snowball()
 			_shake_amount = 6.0
 			_spawn_popup(_cell_to_world(pos_b), "SNOWBALL CROSS!", Color(0.45, 0.95, 1.0))
-			_add_row(to_clear, pos_b.y)
-			_add_col(to_clear, pos_b.x)
+			DebtCrushMatcher.add_row(to_clear, pos_b.y, GRID_SIZE)
+			DebtCrushMatcher.add_col(to_clear, pos_b.x, GRID_SIZE)
 
 	await _detonate_cells(to_clear, {})
 
@@ -680,7 +736,7 @@ func _detonate_cells(initial_cells: Dictionary, spawns: Dictionary) -> void:
 			_sound.play_power_created()
 			_spawn_popup(
 				_cell_to_world(cell) + Vector2(0, -18),
-				_special_label(new_special),
+				DebtCrushLevels.special_label(new_special),
 				Color(1.0, 0.90, 0.30),
 			)
 		else:
@@ -756,7 +812,7 @@ func _collapse_and_refill() -> void:
 			var target := _cell_to_world(Vector2i(c, r))
 			tile.position = Vector2(
 				target.x,
-				minf(BOARD_ORIGIN.y - float(spawn_offset) * CELL_SIZE, target.y - CELL_SIZE),
+				minf(_board_origin.y - float(spawn_offset) * _cell_size, target.y - _cell_size),
 			)
 			var dur := 0.18 + float(spawn_offset) * 0.032
 			tile.drop_to(target, dur)
@@ -848,7 +904,7 @@ func _check_end_state() -> bool:
 		var has_next := _level_index + 1 < DebtCrushLevels.count()
 		_hud.show_overlay(
 			"DEBT CRUSHED!",
-			_star_string(stars),
+			DebtCrushLevels.star_string(stars),
 			(
 				"Goal reached! Unused moves bonus: +%s\nTotal Debt Crushed: %s"
 				% [
@@ -891,47 +947,10 @@ func _earned_stars() -> int:
 	return 0
 
 
-func _star_string(stars: int) -> String:
-	var parts: PackedStringArray = []
-	for i in range(3):
-		parts.append("★" if i < stars else "☆")
-	return " ".join(parts)
-
-
 func _update_hud() -> void:
-	_hud.update_stats(_debt_goal, _debt_paid, _moves_left, _star_string(_earned_stars()))
-
-
-func _add_row(dict: Dictionary, row: int) -> void:
-	if row < 0 or row >= GRID_SIZE:
-		return
-	for c in range(GRID_SIZE):
-		dict[Vector2i(c, row)] = true
-
-
-func _add_col(dict: Dictionary, col: int) -> void:
-	if col < 0 or col >= GRID_SIZE:
-		return
-	for r in range(GRID_SIZE):
-		dict[Vector2i(col, r)] = true
-
-
-func _add_square(dict: Dictionary, center: Vector2i, radius: int) -> void:
-	for dy in range(-radius, radius + 1):
-		for dx in range(-radius, radius + 1):
-			var cell := Vector2i(center.x + dx, center.y + dy)
-			if _in_bounds(cell):
-				dict[cell] = true
-
-
-func _special_label(special: int) -> String:
-	if special == DebtTile.Special.SNOWBALL_H or special == DebtTile.Special.SNOWBALL_V:
-		return "SNOWBALL!"
-	if special == DebtTile.Special.BUDGET_BOMB:
-		return "BUDGET BOMB!"
-	if special == DebtTile.Special.AVALANCHE:
-		return "AVALANCHE!"
-	return ""
+	_hud.update_stats(
+		_debt_goal, _debt_paid, _moves_left, DebtCrushLevels.star_string(_earned_stars())
+	)
 
 
 func _spawn_popup(world_pos: Vector2, text: String, color: Color) -> void:
@@ -943,7 +962,7 @@ func _spawn_burst(world_pos: Vector2, color: Color) -> void:
 
 
 func _spawn_beam(cell: Vector2i, horizontal: bool) -> void:
-	_fx_layer.spawn_beam(BOARD_ORIGIN, CELL_SIZE, GRID_SIZE, _cell_to_world(cell), horizontal)
+	_fx_layer.spawn_beam(_board_origin, _cell_size, GRID_SIZE, _cell_to_world(cell), horizontal)
 
 
 func _on_prev_level() -> void:
@@ -970,4 +989,4 @@ func _on_save_progress_updated(is_signed_in: bool, status_text: String) -> void:
 	_hud.set_save_status(is_signed_in, status_text)
 	var best := _save.best_stars_for(_level_index)
 	if best > 0 and _debt_paid == 0:
-		_hud.set_combo_text("Best on this level: %s" % _star_string(best))
+		_hud.set_combo_text("Best on this level: %s" % DebtCrushLevels.star_string(best))
