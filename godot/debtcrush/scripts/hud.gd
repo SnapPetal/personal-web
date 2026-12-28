@@ -21,6 +21,7 @@ var _lbl_paid_total: Label
 var _lbl_moves: Label
 var _lbl_combo: Label
 var _lbl_stars: Label
+var _lbl_objective: Label
 var _lbl_save_status: Label
 var _btn_sign_in: Button
 var _progress_bar: ProgressBar
@@ -165,6 +166,13 @@ func _build_debt_card(parent: VBoxContainer) -> void:
 	_lbl_stars.add_theme_font_size_override("font_size", 17)
 	_lbl_stars.add_theme_color_override("font_color", Color(1.0, 0.84, 0.25))
 	debt_box.add_child(_lbl_stars)
+
+	_lbl_objective = Label.new()
+	_lbl_objective.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lbl_objective.visible = false
+	_lbl_objective.add_theme_font_size_override("font_size", 13)
+	_lbl_objective.add_theme_color_override("font_color", Color(1.0, 0.72, 0.30))
+	debt_box.add_child(_lbl_objective)
 
 
 func _build_stats_row(parent: VBoxContainer) -> void:
@@ -381,6 +389,7 @@ func apply_layout(
 		_lbl_paid_total.add_theme_font_size_override("font_size", int(20.0 * s))
 		_lbl_combo.add_theme_font_size_override("font_size", int(14.0 * s))
 		_lbl_stars.add_theme_font_size_override("font_size", int(16.0 * s))
+		_lbl_objective.add_theme_font_size_override("font_size", int(13.0 * s))
 		_lbl_save_status.add_theme_font_size_override("font_size", int(13.0 * s))
 		_reparent_row(_btn_row, _bottom_vbox)
 		_reparent_row(_save_row, _bottom_vbox)
@@ -400,6 +409,7 @@ func apply_layout(
 		_lbl_paid_total.add_theme_font_size_override("font_size", 22)
 		_lbl_combo.add_theme_font_size_override("font_size", 14)
 		_lbl_stars.add_theme_font_size_override("font_size", 17)
+		_lbl_objective.add_theme_font_size_override("font_size", 13)
 		_lbl_save_status.add_theme_font_size_override("font_size", 12)
 		_reparent_row(_btn_row, _main_vbox)
 		_reparent_row(_save_row, _main_vbox)
@@ -453,6 +463,15 @@ func set_muted_label(is_muted: bool) -> void:
 
 func set_music_label(is_muted: bool) -> void:
 	_btn_music.text = "BGM Off" if is_muted else "Music"
+
+
+func set_objective_text(text: String, all_cleared: bool) -> void:
+	_lbl_objective.visible = not text.is_empty()
+	_lbl_objective.text = text
+	if all_cleared:
+		_lbl_objective.add_theme_color_override("font_color", Color(0.32, 0.95, 0.58))
+	else:
+		_lbl_objective.add_theme_color_override("font_color", Color(1.0, 0.74, 0.30))
 
 
 func set_save_status(is_signed_in: bool, text: String) -> void:

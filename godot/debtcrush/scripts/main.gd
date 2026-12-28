@@ -46,6 +46,9 @@ var _active_types: int = 6
 var _debt_goal: int = 4500
 var _debt_paid: int = 0
 var _moves_left: int = 20
+var _moves_taken: int = 0
+var _interest_per_crate: int = 0
+var _level_has_blockers: bool = false
 var _star_2: int = 6500
 var _star_3: int = 9000
 var _combo_count: int = 0
@@ -196,6 +199,13 @@ func _start_level(index: int) -> void:
 	var data := DebtCrushLevels.get_level(_level_index)
 	_debt_goal = int(data["debt_goal"])
 	_moves_left = int(data["moves"])
+	_moves_taken = 0
+	_interest_per_crate = int(data.get("interest_per_crate", 0))
+	_level_has_blockers = (
+		not (data.get("ice", []) as Array).is_empty()
+		or not (data.get("locks", []) as Array).is_empty()
+		or not (data.get("crates", []) as Array).is_empty()
+	)
 	_active_types = int(data["tile_types"])
 	_star_2 = int(data["star_2"])
 	_star_3 = int(data["star_3"])
@@ -293,27 +303,7 @@ func _set_ice(cell: Vector2i, hp: int) -> void:
 
 
 func _pick_non_matching_type(row: int, col: int) -> int:
-	var candidates: Array[int] = []
-	for t in range(_active_types):
-		var makes_h: bool = (
-			col >= 2
-			and _grid[row][col - 1] != null
-			and _grid[row][col - 2] != null
-			and _grid[row][col - 1].debt_type == t
-			and _grid[row][col - 2].debt_type == t
-		)
-		var makes_v: bool = (
-			row >= 2
-			and _grid[row - 1][col] != null
-			and _grid[row - 2][col] != null
-			and _grid[row - 1][col].debt_type == t
-			and _grid[row - 2][col].debt_type == t
-		)
-		if not makes_h and not makes_v:
-			candidates.append(t)
-	if candidates.is_empty():
-		return randi() % _active_types
-	return candidates[randi() % candidates.size()]
+	return DebtCrushMatcher.pick_non_matching_type(_grid, row, col, _active_types)
 
 
 func _create_tile(cell: Vector2i, debt_type: int, special: int) -> DebtTile:
@@ -479,6 +469,7 @@ func _attempt_swap(a: Vector2i, b: Vector2i) -> void:
 		return
 
 	_moves_left = maxi(0, _moves_left - 1)
+	_moves_taken += 1
 	_combo_count = 0
 	_update_hud()
 
@@ -487,6 +478,7 @@ func _attempt_swap(a: Vector2i, b: Vector2i) -> void:
 		await _collapse_and_refill()
 
 	await _resolve_cascades(a, b)
+	_apply_interest_tick()
 
 	if not _check_end_state():
 		if _find_valid_move().is_empty():
@@ -829,25 +821,7 @@ func _find_match_groups() -> Array[Dictionary]:
 
 
 func _find_valid_move() -> Array[Vector2i]:
-	for r in range(GRID_SIZE):
-		for c in range(GRID_SIZE):
-			var cur := Vector2i(c, r)
-			for dir in [Vector2i(1, 0), Vector2i(0, 1)]:
-				var nxt: Vector2i = cur + dir
-				if not _in_bounds(nxt):
-					continue
-				var ta: DebtTile = _grid[cur.y][cur.x]
-				var tb: DebtTile = _grid[nxt.y][nxt.x]
-				if not _can_swap_tile(ta) or not _can_swap_tile(tb):
-					continue
-				if _is_special_swap(ta, tb):
-					return [cur, nxt]
-				_swap_in_grid(cur, nxt)
-				var has_match := not _find_match_groups().is_empty()
-				_swap_in_grid(cur, nxt)
-				if has_match:
-					return [cur, nxt]
-	return []
+	return DebtCrushMatcher.find_best_move(_grid, _ice_grid, GRID_SIZE)
 
 
 func _shuffle_board() -> void:
@@ -892,8 +866,28 @@ func _clear_hints() -> void:
 	_hint_cells.clear()
 
 
+func _apply_interest_tick() -> void:
+	if _interest_per_crate <= 0 or _moves_taken <= 0 or _moves_taken % 5 != 0:
+		return
+	var counts := DebtCrushMatcher.count_blockers(_grid, _ice_grid, GRID_SIZE)
+	var crate_count := int(counts["crates"])
+	if crate_count <= 0:
+		return
+	var interest := mini(crate_count * _interest_per_crate, 600)
+	_debt_goal += interest
+	var center := _board_origin + Vector2(_cell_size * 4.0, _cell_size * 2.0)
+	_spawn_popup(
+		center,
+		"+%s INTEREST!" % DebtCrushLevels.format_dollars(interest),
+		Color(1.0, 0.56, 0.24),
+	)
+	_update_hud()
+
+
 func _check_end_state() -> bool:
-	if _debt_paid >= _debt_goal:
+	var counts := DebtCrushMatcher.count_blockers(_grid, _ice_grid, GRID_SIZE)
+	var blockers_left := int(counts["total"])
+	if _debt_paid >= _debt_goal and blockers_left == 0:
 		_game_over = true
 		var move_bonus := _moves_left * 250
 		_debt_paid += move_bonus
@@ -906,7 +900,7 @@ func _check_end_state() -> bool:
 			"DEBT CRUSHED!",
 			DebtCrushLevels.star_string(stars),
 			(
-				"Goal reached! Unused moves bonus: +%s\nTotal Debt Crushed: %s"
+				"All goals cleared! Unused moves bonus: +%s\nTotal Debt Crushed: %s"
 				% [
 					DebtCrushLevels.format_dollars(move_bonus),
 					DebtCrushLevels.format_dollars(_debt_paid),
@@ -917,18 +911,29 @@ func _check_end_state() -> bool:
 		)
 		return true
 
+	if _debt_paid >= _debt_goal and blockers_left > 0:
+		_hud.set_combo_text("Payoff hit! Clear %d remaining blockers!" % blockers_left)
+
 	if _moves_left <= 0:
 		_game_over = true
 		_sound.play_lose()
 		_save.record_level_result(_level_index, _debt_paid, 0, false)
 		var remaining := maxi(0, _debt_goal - _debt_paid)
+		var msg := (
+			"Only %s left to crush! Give it another shot."
+			% DebtCrushLevels.format_dollars(remaining)
+		)
+		if remaining == 0 and blockers_left > 0:
+			msg = "Debt paid, but %d blockers remained! Try again." % blockers_left
+		elif remaining > 0 and blockers_left > 0:
+			msg = (
+				"%s and %d blockers left! Give it another shot."
+				% [DebtCrushLevels.format_dollars(remaining), blockers_left]
+			)
 		_hud.show_overlay(
 			"OUT OF MOVES",
-			"☆ ☆ ☆",
-			(
-				"Only %s left to crush! Give it another shot."
-				% DebtCrushLevels.format_dollars(remaining)
-			),
+			DebtCrushLevels.star_string(0),
+			msg,
 			"Try Again",
 			func() -> void: _start_level(_level_index),
 		)
@@ -948,6 +953,9 @@ func _earned_stars() -> int:
 
 
 func _update_hud() -> void:
+	var counts := DebtCrushMatcher.count_blockers(_grid, _ice_grid, GRID_SIZE)
+	var obj_text := DebtCrushMatcher.format_objective_text(counts, _level_has_blockers)
+	_hud.set_objective_text(obj_text, int(counts["total"]) == 0)
 	_hud.update_stats(
 		_debt_goal, _debt_paid, _moves_left, DebtCrushLevels.star_string(_earned_stars())
 	)

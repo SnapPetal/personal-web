@@ -134,3 +134,128 @@ static func add_square(dict: Dictionary, center: Vector2i, radius: int, grid_siz
 			var cell := Vector2i(center.x + dx, center.y + dy)
 			if cell.x >= 0 and cell.x < grid_size and cell.y >= 0 and cell.y < grid_size:
 				dict[cell] = true
+
+
+static func count_blockers(grid: Array, ice_grid: Array, grid_size: int) -> Dictionary:
+	var ice := 0
+	var locks := 0
+	var crates := 0
+	for r in range(grid_size):
+		for c in range(grid_size):
+			if r < ice_grid.size() and c < ice_grid[r].size() and int(ice_grid[r][c]) > 0:
+				ice += 1
+			if r < grid.size() and c < grid[r].size():
+				var tile: DebtTile = grid[r][c]
+				if tile != null:
+					if tile.is_crate:
+						crates += 1
+					elif tile.locked:
+						locks += 1
+	return {"ice": ice, "locks": locks, "crates": crates, "total": ice + locks + crates}
+
+
+static func format_objective_text(counts: Dictionary, has_blockers: bool) -> String:
+	if not has_blockers:
+		return ""
+	if int(counts["total"]) <= 0:
+		return "Blockers Cleared!"
+	var parts: PackedStringArray = []
+	if int(counts["ice"]) > 0:
+		parts.append("Ice: %d" % int(counts["ice"]))
+	if int(counts["locks"]) > 0:
+		parts.append("Locks: %d" % int(counts["locks"]))
+	if int(counts["crates"]) > 0:
+		parts.append("Crates: %d" % int(counts["crates"]))
+	return "Clear " + " | ".join(parts)
+
+
+static func find_best_move(grid: Array, ice_grid: Array, grid_size: int) -> Array[Vector2i]:
+	var best_move: Array[Vector2i] = []
+	var best_score := -1
+	for r in range(grid_size):
+		for c in range(grid_size):
+			var cur := Vector2i(c, r)
+			for dir in [Vector2i(1, 0), Vector2i(0, 1)]:
+				var nxt: Vector2i = cur + dir
+				if nxt.x >= grid_size or nxt.y >= grid_size:
+					continue
+				var ta: DebtTile = grid[cur.y][cur.x]
+				var tb: DebtTile = grid[nxt.y][nxt.x]
+				if ta == null or tb == null or ta.is_crate or tb.is_crate or ta.locked or tb.locked:
+					continue
+				var is_special := (
+					ta.special == DebtTile.Special.AVALANCHE
+					or tb.special == DebtTile.Special.AVALANCHE
+					or (ta.special != DebtTile.Special.NONE and tb.special != DebtTile.Special.NONE)
+				)
+				if is_special:
+					if 50 > best_score:
+						best_score = 50
+						best_move = [cur, nxt]
+					continue
+				grid[cur.y][cur.x] = tb
+				grid[nxt.y][nxt.x] = ta
+				var groups := find_match_groups(grid, grid_size)
+				grid[cur.y][cur.x] = ta
+				grid[nxt.y][nxt.x] = tb
+				if not groups.is_empty():
+					var score := _score_groups(groups, grid, ice_grid, grid_size)
+					if score > best_score:
+						best_score = score
+						best_move = [cur, nxt]
+	return best_move
+
+
+static func _score_groups(
+	groups: Array[Dictionary],
+	grid: Array,
+	ice_grid: Array,
+	grid_size: int,
+) -> int:
+	var score := 0
+	for g in groups:
+		var cells: Array = g["cells"]
+		score += cells.size() * 2
+		for cell in cells:
+			var v: Vector2i = cell
+			if v.y < ice_grid.size() and v.x < ice_grid[v.y].size() and int(ice_grid[v.y][v.x]) > 0:
+				score += 12
+			var tile: DebtTile = grid[v.y][v.x]
+			if tile != null and tile.locked:
+				score += 15
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var adj: Vector2i = v + d
+				if adj.x >= 0 and adj.x < grid_size and adj.y >= 0 and adj.y < grid_size:
+					var at: DebtTile = grid[adj.y][adj.x]
+					if at != null and at.is_crate:
+						score += 14
+	return score
+
+
+static func pick_non_matching_type(
+	grid: Array,
+	row: int,
+	col: int,
+	active_types: int,
+) -> int:
+	var candidates: Array[int] = []
+	for t in range(active_types):
+		var makes_h: bool = (
+			col >= 2
+			and grid[row][col - 1] != null
+			and grid[row][col - 2] != null
+			and grid[row][col - 1].debt_type == t
+			and grid[row][col - 2].debt_type == t
+		)
+		var makes_v: bool = (
+			row >= 2
+			and grid[row - 1][col] != null
+			and grid[row - 2][col] != null
+			and grid[row - 1][col].debt_type == t
+			and grid[row - 2][col].debt_type == t
+		)
+		if not makes_h and not makes_v:
+			candidates.append(t)
+	if candidates.is_empty():
+		return randi() % active_types
+	return candidates[randi() % candidates.size()]
