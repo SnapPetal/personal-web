@@ -8,6 +8,7 @@ signal hint_requested
 signal mute_toggled
 signal music_toggled
 signal sign_in_requested
+signal sign_out_requested
 
 var _main_panel: PanelContainer
 var _main_vbox: VBoxContainer
@@ -24,6 +25,7 @@ var _lbl_stars: Label
 var _lbl_objective: Label
 var _lbl_save_status: Label
 var _btn_sign_in: Button
+var _btn_sign_out: Button
 var _progress_bar: ProgressBar
 var _btn_mute: Button
 var _btn_music: Button
@@ -281,9 +283,26 @@ func _build_save_row(parent: VBoxContainer) -> void:
 	_lbl_save_status.add_theme_color_override("font_color", Color(0.68, 0.78, 0.94))
 	_save_row.add_child(_lbl_save_status)
 
-	_btn_sign_in = _make_button("Sign In", Vector2(88, 30))
+	_btn_sign_in = _make_pill_button(
+		"Sign In",
+		Vector2(104, 34),
+		Color(0.13, 0.58, 0.39),
+		Color(0.17, 0.70, 0.48),
+		Color(0.38, 0.94, 0.66, 0.85),
+	)
 	_btn_sign_in.pressed.connect(func() -> void: sign_in_requested.emit())
 	_save_row.add_child(_btn_sign_in)
+
+	_btn_sign_out = _make_pill_button(
+		"Sign Out",
+		Vector2(104, 34),
+		Color(0.34, 0.20, 0.28),
+		Color(0.46, 0.25, 0.35),
+		Color(0.86, 0.48, 0.58, 0.75),
+	)
+	_btn_sign_out.visible = false
+	_btn_sign_out.pressed.connect(func() -> void: sign_out_requested.emit())
+	_save_row.add_child(_btn_sign_out)
 
 
 func _build_overlay() -> void:
@@ -443,8 +462,11 @@ func _set_action_button_style(h: float, font_sz: int) -> void:
 			var b := child as Button
 			b.custom_minimum_size.y = h
 			b.add_theme_font_size_override("font_size", font_sz)
-	_btn_sign_in.custom_minimum_size.y = h - 2.0
-	_btn_sign_in.add_theme_font_size_override("font_size", font_sz)
+	var auth_w := maxf(104.0, float(font_sz) * 6.8)
+	for auth_btn in [_btn_sign_in, _btn_sign_out]:
+		var ab: Button = auth_btn
+		ab.custom_minimum_size = Vector2(auth_w, h)
+		ab.add_theme_font_size_override("font_size", font_sz)
 
 
 func set_level_header(level_text: String, subtitle: String) -> void:
@@ -479,9 +501,11 @@ func set_save_status(is_signed_in: bool, text: String) -> void:
 	if is_signed_in:
 		_lbl_save_status.add_theme_color_override("font_color", Color(0.32, 0.95, 0.58))
 		_btn_sign_in.visible = false
+		_btn_sign_out.visible = OS.has_feature("web")
 	else:
 		_lbl_save_status.add_theme_color_override("font_color", Color(0.72, 0.80, 0.95))
 		_btn_sign_in.visible = OS.has_feature("web")
+		_btn_sign_out.visible = false
 
 
 func update_stats(debt_goal: int, debt_paid: int, moves_left: int, stars_text: String) -> void:
@@ -560,4 +584,32 @@ func _make_button(label_text: String, min_sz: Vector2) -> Button:
 	btn.add_theme_stylebox_override("hover", hover)
 	btn.add_theme_stylebox_override("pressed", hover)
 	btn.add_theme_color_override("font_color", Color(0.96, 0.98, 1.0))
+	return btn
+
+
+func _make_pill_button(
+	label_text: String,
+	min_sz: Vector2,
+	bg_normal: Color,
+	bg_hover: Color,
+	border_col: Color,
+) -> Button:
+	var btn := Button.new()
+	btn.text = label_text
+	btn.custom_minimum_size = min_sz
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = bg_normal
+	normal.border_color = border_col
+	normal.set_border_width_all(2)
+	normal.set_corner_radius_all(12)
+	normal.content_margin_left = 14
+	normal.content_margin_right = 14
+	normal.content_margin_top = 4
+	normal.content_margin_bottom = 4
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = bg_hover
+	btn.add_theme_stylebox_override("normal", normal)
+	btn.add_theme_stylebox_override("hover", hover)
+	btn.add_theme_stylebox_override("pressed", hover)
+	btn.add_theme_color_override("font_color", Color(0.98, 1.0, 0.99))
 	return btn

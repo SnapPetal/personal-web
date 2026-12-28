@@ -15,6 +15,7 @@ var user_label: String = ""
 
 var _get_req: HTTPRequest
 var _put_req: HTTPRequest
+var _logout_req: HTTPRequest
 
 
 func _ready() -> void:
@@ -26,6 +27,11 @@ func _ready() -> void:
 	_put_req = HTTPRequest.new()
 	add_child(_put_req)
 	_put_req.request_completed.connect(_on_put_completed)
+
+	_logout_req = HTTPRequest.new()
+	_logout_req.max_redirects = 0
+	add_child(_logout_req)
+	_logout_req.request_completed.connect(_on_logout_completed)
 
 	if OS.has_feature("web"):
 		fetch_cloud_progress()
@@ -91,6 +97,35 @@ func open_sign_in() -> void:
 		JavaScriptBridge.eval(js)
 	else:
 		OS.shell_open(login_url)
+
+
+func sign_out() -> void:
+	if not OS.has_feature("web"):
+		signed_in = false
+		user_label = ""
+		progress_updated.emit(false, "Local Save")
+		return
+	var url := _api_origin() + "/auth/logout?redirect=/debtcrush"
+	var headers := PackedStringArray(["Content-Type: application/x-www-form-urlencoded"])
+	var csrf := _read_csrf_cookie()
+	if not csrf.is_empty():
+		headers.append("X-XSRF-TOKEN: %s" % csrf)
+	var err := _logout_req.request(url, headers, HTTPClient.METHOD_POST, "")
+	if err != OK:
+		signed_in = false
+		user_label = ""
+		progress_updated.emit(false, "Sign in to sync saves")
+
+
+func _on_logout_completed(
+	_result: int,
+	_response_code: int,
+	_headers: PackedStringArray,
+	_body: PackedByteArray,
+) -> void:
+	signed_in = false
+	user_label = ""
+	progress_updated.emit(false, "Signed out · Local Save")
 
 
 func _push_level_result(level_index: int, debt_paid: int, stars: int, won: bool) -> void:

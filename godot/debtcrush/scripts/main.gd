@@ -101,13 +101,14 @@ func _ready() -> void:
 	_hud = DebtCrushHud.new()
 	add_child(_hud)
 	_hud.setup(_tex_snowball, _tex_bomb, _tex_avalanche)
-	_hud.prev_level_requested.connect(_on_prev_level)
-	_hud.next_level_requested.connect(_on_next_level)
+	_hud.prev_level_requested.connect(func() -> void: _start_level(_level_index - 1))
+	_hud.next_level_requested.connect(func() -> void: _start_level(_level_index + 1))
 	_hud.restart_requested.connect(func() -> void: _start_level(_level_index))
 	_hud.hint_requested.connect(_show_hint)
 	_hud.mute_toggled.connect(_on_toggle_mute)
 	_hud.music_toggled.connect(_on_toggle_music)
 	_hud.sign_in_requested.connect(func() -> void: _save.open_sign_in())
+	_hud.sign_out_requested.connect(func() -> void: _save.sign_out())
 
 	_save = DebtCrushSave.new()
 	_save.progress_updated.connect(_on_save_progress_updated)
@@ -971,16 +972,6 @@ func _spawn_burst(world_pos: Vector2, color: Color) -> void:
 
 func _spawn_beam(cell: Vector2i, horizontal: bool) -> void:
 	_fx_layer.spawn_beam(_board_origin, _cell_size, GRID_SIZE, _cell_to_world(cell), horizontal)
-
-
-func _on_prev_level() -> void:
-	if _level_index > 0:
-		_start_level(_level_index - 1)
-
-
-func _on_next_level() -> void:
-	if _level_index + 1 < DebtCrushLevels.count():
-		_start_level(_level_index + 1)
 
 
 func _on_toggle_mute() -> void:
