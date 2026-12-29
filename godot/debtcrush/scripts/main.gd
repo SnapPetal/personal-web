@@ -363,13 +363,20 @@ func _process(delta: float) -> void:
 			_show_hint()
 
 
+func _input(event: InputEvent) -> void:
+	if (
+		(event is InputEventMouseButton and (event as InputEventMouseButton).pressed)
+		or (event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed)
+	):
+		_sound.start_music_if_ready()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if _busy or _game_over:
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		var mb := event as InputEventMouseButton
 		if mb.pressed:
-			_sound.start_music_if_ready()
 			var cell := _world_to_cell(mb.position)
 			if cell.x >= 0:
 				_handle_cell_press(cell, mb.position)

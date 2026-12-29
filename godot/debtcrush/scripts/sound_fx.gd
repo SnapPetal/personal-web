@@ -8,12 +8,11 @@ var muted: bool = false
 var music_muted: bool = false
 
 var _music_player: AudioStreamPlayer
-var _music_started: bool = false
 
 
 func _ready() -> void:
 	_music_player = AudioStreamPlayer.new()
-	_music_player.volume_db = -14.0
+	_music_player.volume_db = -6.0
 	var stream := load(MUSIC_PATH) as AudioStream
 	if stream != null:
 		if stream is AudioStreamOggVorbis:
@@ -26,10 +25,10 @@ func _ready() -> void:
 
 
 func start_music_if_ready() -> void:
-	if _music_started or music_muted or _music_player == null or _music_player.stream == null:
+	if music_muted or _music_player == null or _music_player.stream == null:
 		return
-	_music_started = true
-	_music_player.play()
+	if not _music_player.playing:
+		_music_player.play()
 
 
 func set_music_muted(val: bool) -> void:
@@ -38,9 +37,7 @@ func set_music_muted(val: bool) -> void:
 		return
 	if music_muted:
 		_music_player.stop()
-		_music_started = false
-	else:
-		_music_started = true
+	elif not _music_player.playing:
 		_music_player.play()
 
 
