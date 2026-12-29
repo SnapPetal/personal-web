@@ -67,6 +67,57 @@ static func create_backdrop(origin: Vector2, grid_size: int, cell_size: float) -
 	return backdrop
 
 
+static func create_ice_pad(hp: int, cell_size: float) -> Node2D:
+	var pad := _IcePad.new()
+	pad.setup(hp, cell_size)
+	return pad
+
+
+class _IcePad:
+	extends Node2D
+
+	var _hp: int = 2
+	var _cell_size: float = 66.0
+
+	func setup(hp: int, cell_size: float) -> void:
+		_hp = hp
+		_cell_size = cell_size
+		queue_redraw()
+
+	func _draw() -> void:
+		if _hp <= 0:
+			return
+		var half := (_cell_size - 4.0) * 0.5
+		var rect := Rect2(Vector2(-half, -half), Vector2(half * 2.0, half * 2.0))
+		if _hp >= 2:
+			draw_rect(rect, Color(0.18, 0.72, 0.98, 0.82), true)
+			draw_rect(rect.grow(-3.0), Color(0.45, 0.88, 1.0, 0.45), true)
+			draw_rect(rect, Color(0.84, 0.98, 1.0, 0.95), false, 3.0)
+			var shine := PackedVector2Array(
+				[
+					Vector2(-half + 4.0, -half + 4.0),
+					Vector2(-half + half * 0.85, -half + 4.0),
+					Vector2(-half + 4.0, -half + half * 0.85),
+				]
+			)
+			draw_colored_polygon(shine, Color(1.0, 1.0, 1.0, 0.32))
+		else:
+			draw_rect(rect, Color(0.24, 0.76, 1.0, 0.38), true)
+			draw_rect(rect, Color(0.74, 0.95, 1.0, 0.72), false, 2.0)
+			draw_line(
+				Vector2(-half + 6.0, -half + 6.0),
+				Vector2(-4.0, -2.0),
+				Color(0.92, 0.99, 1.0, 0.85),
+				2.0,
+			)
+			draw_line(
+				Vector2(half - 6.0, half - 6.0),
+				Vector2(5.0, 4.0),
+				Color(0.92, 0.99, 1.0, 0.85),
+				2.0,
+			)
+
+
 class _BoardBackdrop:
 	extends Node2D
 

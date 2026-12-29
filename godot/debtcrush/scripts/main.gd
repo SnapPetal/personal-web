@@ -87,11 +87,11 @@ func _ready() -> void:
 	_board_layer = Node2D.new()
 	add_child(_board_layer)
 
-	_tiles_layer = Node2D.new()
-	_board_layer.add_child(_tiles_layer)
-
 	_ice_layer = Node2D.new()
 	_board_layer.add_child(_ice_layer)
+
+	_tiles_layer = Node2D.new()
+	_board_layer.add_child(_tiles_layer)
 
 	_fx_layer = DebtCrushFx.new()
 	_board_layer.add_child(_fx_layer)
@@ -185,14 +185,10 @@ func _reposition_board() -> void:
 				tile.set_cell_size(_cell_size)
 				tile.position = _cell_to_world(cell)
 			if r < _ice_sprites.size() and c < _ice_sprites[r].size():
-				var ice_sp: Sprite2D = _ice_sprites[r][c]
-				if ice_sp != null and ice_sp.texture != null:
-					ice_sp.position = _cell_to_world(cell)
-					var sz := ice_sp.texture.get_size()
-					var max_dim := maxf(sz.x, sz.y)
-					if max_dim > 0.0:
-						var f := (_cell_size - 2.0) / max_dim
-						ice_sp.scale = Vector2(f, f)
+				var ice_pad: Node2D = _ice_sprites[r][c]
+				if ice_pad != null:
+					ice_pad.position = _cell_to_world(cell)
+					ice_pad.setup(int(_ice_grid[r][c]), _cell_size)
 
 
 func _start_level(index: int) -> void:
@@ -283,24 +279,19 @@ func _rebuild_grid(level_data: Dictionary) -> void:
 
 func _set_ice(cell: Vector2i, hp: int) -> void:
 	_ice_grid[cell.y][cell.x] = hp
-	var existing: Sprite2D = _ice_sprites[cell.y][cell.x]
+	var existing: Node2D = _ice_sprites[cell.y][cell.x]
 	if hp <= 0:
 		if existing != null:
 			existing.queue_free()
 			_ice_sprites[cell.y][cell.x] = null
 		return
-	var tex := _tex_ice_2 if hp >= 2 else _tex_ice_1
 	if existing == null:
-		existing = Sprite2D.new()
+		existing = DebtCrushFx.create_ice_pad(hp, _cell_size)
 		existing.position = _cell_to_world(cell)
 		_ice_layer.add_child(existing)
 		_ice_sprites[cell.y][cell.x] = existing
-	existing.texture = tex
-	var sz := tex.get_size()
-	var max_dim := maxf(sz.x, sz.y)
-	if max_dim > 0.0:
-		var f := (_cell_size - 2.0) / max_dim
-		existing.scale = Vector2(f, f)
+	else:
+		existing.setup(hp, _cell_size)
 
 
 func _pick_non_matching_type(row: int, col: int) -> int:
