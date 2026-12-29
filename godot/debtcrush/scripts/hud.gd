@@ -15,11 +15,16 @@ var _main_vbox: VBoxContainer
 var _bottom_panel: PanelContainer
 var _bottom_vbox: VBoxContainer
 var _title_lbl: Label
+var _btn_prev: Button
+var _btn_next: Button
 var _lbl_level: Label
 var _lbl_subtitle: Label
+var _lbl_debt_hdr: Label
 var _lbl_debt_remaining: Label
-var _lbl_paid_total: Label
+var _lbl_moves_hdr: Label
 var _lbl_moves: Label
+var _lbl_paid_hdr: Label
+var _lbl_paid_total: Label
 var _lbl_combo: Label
 var _lbl_stars: Label
 var _lbl_objective: Label
@@ -73,9 +78,9 @@ func _build_panel(
 	level_row.add_theme_constant_override("separation", 8)
 	_main_vbox.add_child(level_row)
 
-	var btn_prev := _make_button("<", Vector2(36, 32))
-	btn_prev.pressed.connect(func() -> void: prev_level_requested.emit())
-	level_row.add_child(btn_prev)
+	_btn_prev = _make_button("<", Vector2(36, 32))
+	_btn_prev.pressed.connect(func() -> void: prev_level_requested.emit())
+	level_row.add_child(_btn_prev)
 
 	_lbl_level = Label.new()
 	_lbl_level.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -84,12 +89,13 @@ func _build_panel(
 	_lbl_level.add_theme_color_override("font_color", Color(0.88, 0.93, 1.0))
 	level_row.add_child(_lbl_level)
 
-	var btn_next := _make_button(">", Vector2(36, 32))
-	btn_next.pressed.connect(func() -> void: next_level_requested.emit())
-	level_row.add_child(btn_next)
+	_btn_next = _make_button(">", Vector2(36, 32))
+	_btn_next.pressed.connect(func() -> void: next_level_requested.emit())
+	level_row.add_child(_btn_next)
 
 	_lbl_subtitle = Label.new()
 	_lbl_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lbl_subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD
 	_lbl_subtitle.add_theme_font_size_override("font_size", 12)
 	_lbl_subtitle.add_theme_color_override("font_color", Color(0.68, 0.76, 0.92))
 	_main_vbox.add_child(_lbl_subtitle)
@@ -112,11 +118,11 @@ func _build_panel(
 func _build_bottom_panel() -> void:
 	_bottom_panel = PanelContainer.new()
 	_bottom_panel.visible = false
-	_bottom_panel.add_theme_stylebox_override("panel", _make_panel_style(10))
+	_bottom_panel.add_theme_stylebox_override("panel", _make_panel_style(12))
 	add_child(_bottom_panel)
 
 	_bottom_vbox = VBoxContainer.new()
-	_bottom_vbox.add_theme_constant_override("separation", 8)
+	_bottom_vbox.add_theme_constant_override("separation", 10)
 	_bottom_panel.add_child(_bottom_vbox)
 
 
@@ -137,12 +143,12 @@ func _build_debt_card(parent: VBoxContainer) -> void:
 	debt_box.add_theme_constant_override("separation", 3)
 	debt_card.add_child(debt_box)
 
-	var debt_hdr := Label.new()
-	debt_hdr.text = "DEBT REMAINING"
-	debt_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	debt_hdr.add_theme_font_size_override("font_size", 11)
-	debt_hdr.add_theme_color_override("font_color", Color(0.66, 0.74, 0.90))
-	debt_box.add_child(debt_hdr)
+	_lbl_debt_hdr = Label.new()
+	_lbl_debt_hdr.text = "DEBT REMAINING"
+	_lbl_debt_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lbl_debt_hdr.add_theme_font_size_override("font_size", 11)
+	_lbl_debt_hdr.add_theme_color_override("font_color", Color(0.66, 0.74, 0.90))
+	debt_box.add_child(_lbl_debt_hdr)
 
 	_lbl_debt_remaining = Label.new()
 	_lbl_debt_remaining.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -188,12 +194,12 @@ func _build_stats_row(parent: VBoxContainer) -> void:
 	var moves_box := VBoxContainer.new()
 	moves_card.add_child(moves_box)
 
-	var moves_hdr := Label.new()
-	moves_hdr.text = "MOVES LEFT"
-	moves_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	moves_hdr.add_theme_font_size_override("font_size", 11)
-	moves_hdr.add_theme_color_override("font_color", Color(0.66, 0.74, 0.90))
-	moves_box.add_child(moves_hdr)
+	_lbl_moves_hdr = Label.new()
+	_lbl_moves_hdr.text = "MOVES LEFT"
+	_lbl_moves_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lbl_moves_hdr.add_theme_font_size_override("font_size", 11)
+	_lbl_moves_hdr.add_theme_color_override("font_color", Color(0.66, 0.74, 0.90))
+	moves_box.add_child(_lbl_moves_hdr)
 
 	_lbl_moves = Label.new()
 	_lbl_moves.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -206,12 +212,12 @@ func _build_stats_row(parent: VBoxContainer) -> void:
 	var paid_box := VBoxContainer.new()
 	paid_card.add_child(paid_box)
 
-	var paid_hdr := Label.new()
-	paid_hdr.text = "TOTAL PAID"
-	paid_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	paid_hdr.add_theme_font_size_override("font_size", 11)
-	paid_hdr.add_theme_color_override("font_color", Color(0.66, 0.74, 0.90))
-	paid_box.add_child(paid_hdr)
+	_lbl_paid_hdr = Label.new()
+	_lbl_paid_hdr.text = "TOTAL PAID"
+	_lbl_paid_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lbl_paid_hdr.add_theme_font_size_override("font_size", 11)
+	_lbl_paid_hdr.add_theme_color_override("font_color", Color(0.66, 0.74, 0.90))
+	paid_box.add_child(_lbl_paid_hdr)
 
 	_lbl_paid_total = Label.new()
 	_lbl_paid_total.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -332,7 +338,7 @@ func _build_overlay() -> void:
 
 	_overlay_stars = Label.new()
 	_overlay_stars.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_overlay_stars.add_theme_font_size_override("font_size", 32)
+	_overlay_stars.add_theme_font_size_override("font_size", 28)
 	_overlay_stars.add_theme_color_override("font_color", Color(1.0, 0.84, 0.22))
 	box.add_child(_overlay_stars)
 
@@ -351,38 +357,47 @@ func _build_overlay() -> void:
 static func compute_layout(vp: Vector2, grid_size: int) -> Dictionary:
 	var is_portrait := vp.y > vp.x * 1.05
 	var ui_scale := clampf(vp.x / 440.0, 1.0, 2.4) if is_portrait else 1.0
-	var top_h := 220.0 * ui_scale
-	var bottom_h := 104.0 * ui_scale
+	var top_h := 268.0 * ui_scale
+	var bottom_h := 112.0 * ui_scale
 	var cell_size := 66.0
 	var board_origin := Vector2(388.0, 56.0)
+	var panel_w := 332.0
 	if is_portrait:
 		var pad := 16.0 * ui_scale
+		var gap := 16.0 * ui_scale
 		var avail_w := vp.x - pad * 2.0
-		var avail_h := vp.y - top_h - bottom_h - pad * 2.5
+		var avail_h := vp.y - top_h - bottom_h - gap * 2.0 - pad * 1.5
 		var board_px := maxf(240.0, minf(avail_w, avail_h))
 		cell_size = floorf(board_px / float(grid_size))
 		var actual_px := cell_size * float(grid_size)
-		var stack_h := top_h + pad * 0.8 + actual_px + pad * 0.8 + bottom_h
+		var stack_h := top_h + gap + actual_px + gap + bottom_h
 		var start_y := maxf(pad * 0.6, (vp.y - stack_h) * 0.5)
 		board_origin = Vector2(
 			(vp.x - actual_px) * 0.5,
-			start_y + top_h + pad * 0.8,
+			start_y + top_h + gap,
 		)
 	else:
-		var avail_h := vp.y - 64.0
-		var avail_w := vp.x - 396.0
-		var board_px := clampf(minf(avail_w, avail_h), 320.0, 560.0)
+		var is_wide_mobile := (vp.x / maxf(vp.y, 1.0)) > 1.75
+		panel_w = clampf(vp.x * 0.37, 332.0, 460.0) if is_wide_mobile else 332.0
+		var gap := 28.0
+		var margin := 18.0
+		var avail_h := vp.y - margin * 2.0 - 24.0
+		var avail_w := vp.x - panel_w - gap - margin * 2.0 - 24.0
+		var board_px := clampf(minf(avail_w, avail_h), 320.0, 584.0)
 		cell_size = floorf(board_px / float(grid_size))
 		var actual_px := cell_size * float(grid_size)
-		var total_w := 364.0 + actual_px
-		var left_x := maxf(16.0, (vp.x - total_w) * 0.5)
-		board_origin = Vector2(left_x + 364.0, maxf(24.0, (vp.y - actual_px) * 0.5))
+		var total_w := panel_w + gap + actual_px
+		var left_x := maxf(margin, (vp.x - total_w) * 0.5)
+		board_origin = Vector2(
+			left_x + panel_w + gap, maxf(margin + 12.0, (vp.y - actual_px) * 0.5)
+		)
 	return {
 		"is_portrait": is_portrait,
 		"ui_scale": ui_scale,
 		"cell_size": cell_size,
 		"board_origin": board_origin,
 		"board_px": cell_size * float(grid_size),
+		"panel_w": panel_w,
 		"top_h": top_h,
 		"bottom_h": bottom_h,
 	}
@@ -399,53 +414,74 @@ func apply_layout(
 	if is_portrait:
 		var s := clampf(vp.x / 440.0, 1.0, 2.4)
 		var pad := 16.0 * s
+		var gap := 16.0 * s
 		_guide_card.visible = false
 		_lbl_subtitle.visible = false
-		_title_lbl.add_theme_font_size_override("font_size", int(24.0 * s))
-		_lbl_level.add_theme_font_size_override("font_size", int(16.0 * s))
-		_lbl_debt_remaining.add_theme_font_size_override("font_size", int(28.0 * s))
-		_lbl_moves.add_theme_font_size_override("font_size", int(24.0 * s))
-		_lbl_paid_total.add_theme_font_size_override("font_size", int(20.0 * s))
-		_lbl_combo.add_theme_font_size_override("font_size", int(14.0 * s))
-		_lbl_stars.add_theme_font_size_override("font_size", int(16.0 * s))
-		_lbl_objective.add_theme_font_size_override("font_size", int(13.0 * s))
-		_lbl_save_status.add_theme_font_size_override("font_size", int(13.0 * s))
+		_apply_font_scale(s, true)
 		_reparent_row(_btn_row, _bottom_vbox)
 		_reparent_row(_save_row, _bottom_vbox)
-		_set_action_button_style(36.0 * s, int(14.0 * s))
-		_main_panel.position = Vector2(pad, board_origin.y - top_h - pad * 0.8)
+		_set_action_button_style(38.0 * s, int(14.0 * s))
+		_btn_prev.custom_minimum_size = Vector2(38.0 * s, 34.0 * s)
+		_btn_next.custom_minimum_size = Vector2(38.0 * s, 34.0 * s)
+		_progress_bar.custom_minimum_size = Vector2(0, 16.0 * s)
+		_main_panel.position = Vector2(pad, board_origin.y - top_h - gap)
 		_main_panel.size = Vector2(vp.x - pad * 2.0, top_h)
 		_bottom_panel.visible = true
-		_bottom_panel.position = Vector2(pad, board_origin.y + board_px + pad * 0.8)
+		_bottom_panel.position = Vector2(pad, board_origin.y + board_px + gap)
 		_bottom_panel.size = Vector2(vp.x - pad * 2.0, bottom_h)
+		_apply_overlay_layout(board_origin, board_px, vp, s)
 	else:
-		_guide_card.visible = true
-		_lbl_subtitle.visible = true
-		_title_lbl.add_theme_font_size_override("font_size", 30)
-		_lbl_level.add_theme_font_size_override("font_size", 15)
-		_lbl_debt_remaining.add_theme_font_size_override("font_size", 32)
-		_lbl_moves.add_theme_font_size_override("font_size", 28)
-		_lbl_paid_total.add_theme_font_size_override("font_size", 22)
-		_lbl_combo.add_theme_font_size_override("font_size", 14)
-		_lbl_stars.add_theme_font_size_override("font_size", 17)
-		_lbl_objective.add_theme_font_size_override("font_size", 13)
-		_lbl_save_status.add_theme_font_size_override("font_size", 12)
+		var is_wide_mobile := (vp.x / maxf(vp.y, 1.0)) > 1.75
+		var ls := 1.18 if is_wide_mobile else 1.0
+		var panel_w := clampf(vp.x * 0.37, 332.0, 460.0) if is_wide_mobile else 332.0
+		var panel_h := minf(vp.y - 28.0, 608.0)
+		_guide_card.visible = not is_wide_mobile and panel_h >= 560.0
+		_lbl_subtitle.visible = not is_wide_mobile
+		_apply_font_scale(ls, false)
 		_reparent_row(_btn_row, _main_vbox)
 		_reparent_row(_save_row, _main_vbox)
-		_set_action_button_style(32.0, 14)
+		_set_action_button_style(38.0 if is_wide_mobile else 32.0, int(14.0 * ls))
+		_btn_prev.custom_minimum_size = Vector2(40.0 * ls, 34.0 * ls)
+		_btn_next.custom_minimum_size = Vector2(40.0 * ls, 34.0 * ls)
+		_progress_bar.custom_minimum_size = Vector2(0, 16.0 * ls)
 		_bottom_panel.visible = false
-		var panel_x := maxf(16.0, board_origin.x - 364.0)
-		var panel_y := maxf(16.0, (vp.y - 608.0) * 0.5)
+		var panel_x := maxf(16.0, board_origin.x - panel_w - 28.0)
+		var panel_y := maxf(14.0, (vp.y - panel_h) * 0.5)
 		_main_panel.position = Vector2(panel_x, panel_y)
-		_main_panel.size = Vector2(332.0, 608.0)
+		_main_panel.size = Vector2(panel_w, panel_h)
+		_apply_overlay_layout(board_origin, board_px, vp, ls)
 
+
+func _apply_font_scale(s: float, compact_title: bool) -> void:
+	_title_lbl.add_theme_font_size_override("font_size", int((24.0 if compact_title else 30.0) * s))
+	_lbl_level.add_theme_font_size_override("font_size", int(16.0 * s))
+	_lbl_debt_hdr.add_theme_font_size_override("font_size", int(12.0 * s))
+	_lbl_debt_remaining.add_theme_font_size_override("font_size", int(30.0 * s))
+	_lbl_moves_hdr.add_theme_font_size_override("font_size", int(12.0 * s))
+	_lbl_moves.add_theme_font_size_override("font_size", int(26.0 * s))
+	_lbl_paid_hdr.add_theme_font_size_override("font_size", int(12.0 * s))
+	_lbl_paid_total.add_theme_font_size_override("font_size", int(21.0 * s))
+	_lbl_combo.add_theme_font_size_override("font_size", int(14.0 * s))
+	_lbl_stars.add_theme_font_size_override("font_size", int(16.0 * s))
+	_lbl_objective.add_theme_font_size_override("font_size", int(14.0 * s))
+	_lbl_save_status.add_theme_font_size_override("font_size", int(13.0 * s))
+	_btn_prev.add_theme_font_size_override("font_size", int(16.0 * s))
+	_btn_next.add_theme_font_size_override("font_size", int(16.0 * s))
+
+
+func _apply_overlay_layout(board_origin: Vector2, board_px: float, vp: Vector2, s: float) -> void:
 	var overlay_w := minf(board_px * 0.92, vp.x - 32.0)
-	var overlay_h := 280.0
+	var overlay_h := minf(board_px * 0.72, 260.0 * s)
 	_overlay_panel.size = Vector2(overlay_w, overlay_h)
 	_overlay_panel.position = Vector2(
 		board_origin.x + (board_px - overlay_w) * 0.5,
 		board_origin.y + (board_px - overlay_h) * 0.5,
 	)
+	_overlay_title.add_theme_font_size_override("font_size", int(28.0 * s))
+	_overlay_stars.add_theme_font_size_override("font_size", int(24.0 * s))
+	_overlay_body.add_theme_font_size_override("font_size", int(15.0 * s))
+	_overlay_primary_btn.custom_minimum_size = Vector2(180.0 * s, 42.0 * s)
+	_overlay_primary_btn.add_theme_font_size_override("font_size", int(15.0 * s))
 
 
 func _reparent_row(row: Control, target: VBoxContainer) -> void:
@@ -462,7 +498,7 @@ func _set_action_button_style(h: float, font_sz: int) -> void:
 			var b := child as Button
 			b.custom_minimum_size.y = h
 			b.add_theme_font_size_override("font_size", font_sz)
-	var auth_w := maxf(104.0, float(font_sz) * 6.8)
+	var auth_w := maxf(108.0, float(font_sz) * 7.2)
 	for auth_btn in [_btn_sign_in, _btn_sign_out]:
 		var ab: Button = auth_btn
 		ab.custom_minimum_size = Vector2(auth_w, h)
