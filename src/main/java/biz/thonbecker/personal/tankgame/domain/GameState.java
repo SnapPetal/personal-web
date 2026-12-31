@@ -1,6 +1,7 @@
 package biz.thonbecker.personal.tankgame.domain;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -9,14 +10,17 @@ import lombok.Data;
 
 @Data
 public class GameState {
+    public static final int VISIBLE_WALL_CHUNK_RADIUS = 2;
+
     private String gameId;
     private Map<String, Tank> tanks = new ConcurrentHashMap<>();
     private List<Projectile> projectiles = new ArrayList<>();
-    private List<Wall> walls = new ArrayList<>();
     private GameStatus status = GameStatus.WAITING;
-    // Keep the authoritative map inside the Godot playfield (20,82)-(940,522).
-    private int mapWidth = 920;
-    private int mapHeight = 440;
+    private boolean openWorld = true;
+    private int chunkSize = (int) OpenWorldChunkGenerator.CHUNK_SIZE;
+    // Retained for backward-compatible snapshot fields; 0 indicates unbounded infinite space.
+    private int mapWidth = 0;
+    private int mapHeight = 0;
     private long createdAt;
     private String winnerId;
     private String winnerName;
@@ -24,22 +28,39 @@ public class GameState {
     public GameState() {
         this.gameId = UUID.randomUUID().toString();
         this.createdAt = System.currentTimeMillis();
-        initializeWalls();
     }
 
-    private void initializeWalls() {
-        // Border walls
-        walls.add(new Wall(0, 0, mapWidth, 10)); // Top
-        walls.add(new Wall(0, mapHeight - 10, mapWidth, 10)); // Bottom
-        walls.add(new Wall(0, 0, 10, mapHeight)); // Left
-        walls.add(new Wall(mapWidth - 10, 0, 10, mapHeight)); // Right
+    public List<Wall> getWalls() {
+        return getVisibleWalls();
+    }
 
-        // Interior obstacles
-        walls.add(new Wall(200, 100, 140, 20));
-        walls.add(new Wall(580, 100, 140, 20));
-        walls.add(new Wall(200, 320, 140, 20));
-        walls.add(new Wall(580, 320, 140, 20));
-        walls.add(new Wall(410, 170, 100, 100));
+    public List<Wall> getWallsNear(final double worldX, final double worldY, final int chunkRadius) {
+        return OpenWorldChunkGenerator.wallsNear(worldX, worldY, chunkRadius);
+    }
+
+    public List<Wall> getVisibleWalls() {
+        final var visitedChunks = new LinkedHashSet<Long>();
+        final var visibleWalls = new ArrayList<Wall>();
+        if (tanks.isEmpty()) {
+            return OpenWorldChunkGenerator.wallsNear(0.0, 0.0, VISIBLE_WALL_CHUNK_RADIUS);
+        }
+        for (final var tank : tanks.values()) {
+            final int centerChunkX = OpenWorldChunkGenerator.chunkCoord(tank.getX());
+            final int centerChunkY = OpenWorldChunkGenerator.chunkCoord(tank.getY());
+            for (int cx = centerChunkX - VISIBLE_WALL_CHUNK_RADIUS;
+                    cx <= centerChunkX + VISIBLE_WALL_CHUNK_RADIUS;
+                    cx++) {
+                for (int cy = centerChunkY - VISIBLE_WALL_CHUNK_RADIUS;
+                        cy <= centerChunkY + VISIBLE_WALL_CHUNK_RADIUS;
+                        cy++) {
+                    final long key = (((long) cx) << 32) ^ (cy & 0xFFFFFFFFL);
+                    if (visitedChunks.add(key)) {
+                        visibleWalls.addAll(OpenWorldChunkGenerator.wallsForChunk(cx, cy));
+                    }
+                }
+            }
+        }
+        return visibleWalls;
     }
 
     public void addTank(Tank tank) {

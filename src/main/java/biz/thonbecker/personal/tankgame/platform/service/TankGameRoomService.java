@@ -169,23 +169,24 @@ public class TankGameRoomService {
 
     private double[] findSpawnPosition(final GameState game, final int tankCount) {
         final double[][] spawnPoints = {
-            {60, 60}, {game.getMapWidth() - 100, 60},
-            {60, game.getMapHeight() - 100}, {game.getMapWidth() - 100, game.getMapHeight() - 100}
+            {176.0, 176.0}, {320.0, 176.0},
+            {176.0, 320.0}, {320.0, 320.0}
         };
+        final var spawnWalls = game.getWallsNear(256.0, 256.0, 1);
         if (tankCount < spawnPoints.length) {
             final var spawn = spawnPoints[tankCount];
             final var tempTank = new Tank("temp", "temp", spawn[0], spawn[1], "");
-            if (game.getWalls().stream().noneMatch(tempTank::collidesWith)) return spawn;
+            if (spawnWalls.stream().noneMatch(tempTank::collidesWith)) return spawn;
         }
         final var random = new Random();
         for (int attempt = 0; attempt < 50; attempt++) {
-            final var x = 80 + random.nextDouble() * (game.getMapWidth() - 160);
-            final var y = 80 + random.nextDouble() * (game.getMapHeight() - 160);
+            final var x = 110.0 + random.nextDouble() * 290.0;
+            final var y = 110.0 + random.nextDouble() * 290.0;
             final var tempTank = new Tank("temp", "temp", x, y, "");
             final var nearTank = game.getTanks().values().stream()
-                    .anyMatch(other -> Math.hypot(other.getX() - x, other.getY() - y) < 200);
-            if (game.getWalls().stream().noneMatch(tempTank::collidesWith) && !nearTank) return new double[] {x, y};
+                    .anyMatch(other -> Math.hypot(other.getX() - x, other.getY() - y) < 120.0);
+            if (spawnWalls.stream().noneMatch(tempTank::collidesWith) && !nearTank) return new double[] {x, y};
         }
-        return new double[] {game.getMapWidth() / 2.0, game.getMapHeight() / 2.0};
+        return new double[] {256.0, 256.0};
     }
 }

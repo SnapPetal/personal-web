@@ -43,6 +43,7 @@ public record GameStateSnapshot(
             String loadoutId,
             boolean bot,
             double rotation,
+            double hullRotation,
             boolean alive,
             int kills) {
         static TankSnapshot from(final Tank tank) {
@@ -59,6 +60,7 @@ public record GameStateSnapshot(
                     tank.getLoadoutId(),
                     tank.isBot(),
                     tank.getRotation(),
+                    tank.getHullRotation(),
                     tank.isAlive(),
                     tank.getKills());
         }

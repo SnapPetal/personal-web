@@ -105,21 +105,29 @@ public class TankGameService {
             double dy = input.getMouseY() - (tank.getY() + tank.getHeight() / 2);
             tank.setRotation(Math.atan2(dy, dx));
 
-            // Move tank
+            // Move tank with axis-separated sliding against nearby open-world cover
             tank.move(input, deltaTime);
+            final double targetX = tank.getX();
+            final double targetY = tank.getY();
+            final var nearbyWalls = game.getWallsNear(targetX, targetY, 1);
 
-            // Check collisions with walls
-            boolean wallCollision = game.getWalls().stream().anyMatch(wall -> tank.collidesWith(wall));
-
-            // Check collisions with other tanks
-            boolean tankCollision = game.getTanks().values().stream()
-                    .filter(other -> !other.getId().equals(tank.getId()))
-                    .filter(Tank::isAlive)
-                    .anyMatch(other -> tank.collidesWith(other));
-
-            // Rollback if collision
-            if (wallCollision || tankCollision) {
+            tank.setY(oldY);
+            final boolean blockedX = nearbyWalls.stream().anyMatch(tank::collidesWith)
+                    || game.getTanks().values().stream()
+                            .filter(other -> !other.getId().equals(tank.getId()))
+                            .filter(Tank::isAlive)
+                            .anyMatch(tank::collidesWith);
+            if (blockedX) {
                 tank.setX(oldX);
+            }
+
+            tank.setY(targetY);
+            final boolean blockedY = nearbyWalls.stream().anyMatch(tank::collidesWith)
+                    || game.getTanks().values().stream()
+                            .filter(other -> !other.getId().equals(tank.getId()))
+                            .filter(Tank::isAlive)
+                            .anyMatch(tank::collidesWith);
+            if (blockedY) {
                 tank.setY(oldY);
             }
 
@@ -148,17 +156,14 @@ public class TankGameService {
 
             projectile.update(deltaTime);
 
-            // Check if out of bounds
-            if (projectile.getX() < 0
-                    || projectile.getX() > game.getMapWidth()
-                    || projectile.getY() < 0
-                    || projectile.getY() > game.getMapHeight()) {
+            if (!projectile.isActive()) {
                 projectileIterator.remove();
                 continue;
             }
 
-            // Check wall collision
-            boolean hitWall = game.getWalls().stream().anyMatch(wall -> projectile.collidesWith(wall));
+            // Check wall collision in nearby open-world chunks
+            final boolean hitWall = game.getWallsNear(projectile.getX(), projectile.getY(), 1).stream()
+                    .anyMatch(projectile::collidesWith);
 
             if (hitWall) {
                 projectileIterator.remove();
@@ -301,22 +306,16 @@ public class TankGameService {
         final double botY = bot.getY() + bot.getHeight() / 2;
         final double distance = Math.hypot(targetX - botX, targetY - botY);
         final boolean lineOfSight = hasLineOfSight(game, botX, botY, targetX, targetY);
-        // Keep a useful firing distance instead of blindly ramming the target.
-        if (!lineOfSight && distance > 260) {
-            // Strafe around an obstacle. The stable direction prevents the bot from
-            // changing its mind every tick and vibrating against a wall.
-            final boolean clockwise = Math.floorMod(bot.getId().hashCode(), 2) == 0;
-            final boolean horizontalApproach = Math.abs(targetX - botX) > Math.abs(targetY - botY);
-            input.setUp(horizontalApproach == clockwise);
-            input.setDown(horizontalApproach != clockwise);
-            input.setLeft(!horizontalApproach && clockwise);
-            input.setRight(!horizontalApproach && !clockwise);
-        } else {
-            input.setUp(distance > 260 && targetY < botY - 20);
-            input.setDown(distance > 260 && targetY > botY + 20);
-            input.setLeft(distance > 260 && targetX < botX - 20);
-            input.setRight(distance > 260 && targetX > botX + 20);
-        }
+        final double desiredAngle = Math.atan2(targetY - botY, targetX - botX);
+        final double steerTarget = !lineOfSight && distance > 260
+                ? desiredAngle + (Math.floorMod(bot.getId().hashCode(), 2) == 0 ? Math.PI / 2.5 : -Math.PI / 2.5)
+                : desiredAngle;
+        final double angleDiff = Math.atan2(
+                Math.sin(steerTarget - bot.getHullRotation()), Math.cos(steerTarget - bot.getHullRotation()));
+        input.setLeft(angleDiff < -0.15);
+        input.setRight(angleDiff > 0.15);
+        input.setUp(distance > 240 && Math.abs(angleDiff) < 1.2);
+        input.setDown(distance < 150 && Math.abs(angleDiff) < 0.8);
         input.setMouseX(targetX);
         input.setMouseY(targetY);
         input.setShoot(distance < 650 && lineOfSight);
@@ -325,12 +324,13 @@ public class TankGameService {
 
     private boolean hasLineOfSight(
             final GameState game, final double startX, final double startY, final double endX, final double endY) {
+        final var walls = game.getWallsNear((startX + endX) / 2.0, (startY + endY) / 2.0, 2);
         final int samples = Math.max(1, (int) (Math.hypot(endX - startX, endY - startY) / 8));
         for (int i = 1; i < samples; i++) {
             final double fraction = (double) i / samples;
             final double x = startX + (endX - startX) * fraction;
             final double y = startY + (endY - startY) * fraction;
-            if (game.getWalls().stream()
+            if (walls.stream()
                     .anyMatch(wall -> x >= wall.getX()
                             && x <= wall.getX() + wall.getWidth()
                             && y >= wall.getY()

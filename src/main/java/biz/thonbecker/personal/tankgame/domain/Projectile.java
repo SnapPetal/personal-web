@@ -4,12 +4,15 @@ import lombok.Data;
 
 @Data
 public class Projectile {
+    public static final double MAX_RANGE = 1200.0;
+
     private String id;
     private String ownerId; // Tank ID that shot this
     private double x;
     private double y;
     private double velocityX;
     private double velocityY;
+    private double distanceTraveled = 0;
     private double radius = 5;
     private int damage = 25;
     private boolean active = true;
@@ -28,8 +31,14 @@ public class Projectile {
     public void update(double deltaTime) {
         if (!active) return;
 
-        x += velocityX * deltaTime;
-        y += velocityY * deltaTime;
+        final double dx = velocityX * deltaTime;
+        final double dy = velocityY * deltaTime;
+        x += dx;
+        y += dy;
+        distanceTraveled += Math.hypot(dx, dy);
+        if (distanceTraveled >= MAX_RANGE) {
+            active = false;
+        }
     }
 
     public boolean collidesWith(Tank tank) {

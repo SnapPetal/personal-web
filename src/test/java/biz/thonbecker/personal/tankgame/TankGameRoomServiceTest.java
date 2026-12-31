@@ -34,12 +34,24 @@ class TankGameRoomServiceTest {
 
         rooms.updateInput(tank.getId(), input);
         final var stored = rooms.getInput(tank.getId());
-        assertThat(stored.getMouseX()).isEqualTo(game.getMapWidth() / 2.0);
-        assertThat(stored.getMouseY()).isZero();
+        assertThat(stored.getMouseX()).isZero();
+        assertThat(stored.getMouseY()).isEqualTo(-100.0);
         assertThat(stored.isShoot()).isTrue();
 
         rooms.updateInput("missing", input);
         assertThat(rooms.getInput("missing")).isNull();
+    }
+
+    @Test
+    void streamsWallsAroundFarOpenWorldCoordinates() {
+        final var game = rooms.createGame();
+        final var tank = rooms.joinGame(game.getGameId(), "Explorer");
+        tank.setX(-5000.0);
+        tank.setY(4200.0);
+
+        final var snapshot = GameStateSnapshot.from(game);
+        assertThat(snapshot.walls()).isNotEmpty();
+        assertThat(snapshot.walls()).anyMatch(wall -> wall.x() < -4000.0 && wall.y() > 3500.0);
     }
 
     @Test

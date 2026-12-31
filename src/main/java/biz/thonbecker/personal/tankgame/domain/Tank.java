@@ -15,12 +15,16 @@ public class Tank {
     private String color;
     private String loadoutId;
     private boolean bot;
-    private double rotation = 0; // radians
+    private double rotation = -Math.PI / 2.0; // turret angle in radians
+    private double hullRotation = -Math.PI / 2.0; // hull heading in radians
     private boolean alive = true;
     private int kills = 0;
     private int damageDealt = 0;
     private long lastShotTime = 0;
     private static final long SHOT_COOLDOWN_MS = 500; // 0.5 seconds between shots
+    private static final double TURN_SPEED = 2.8; // radians per second
+    private static final double FORWARD_SPEED = 180.0; // pixels per second
+    private static final double REVERSE_SPEED = 117.0; // pixels per second
 
     public Tank(String id, String playerName, double x, double y, String color) {
         this(id, playerName, x, y, color, TankLoadout.STRIKER);
@@ -38,20 +42,25 @@ public class Tank {
     public void move(PlayerInput input, double deltaTime) {
         if (!alive) return;
 
-        double speed = 150; // pixels per second
-        double moveDistance = speed * deltaTime;
+        if (input.isLeft()) {
+            hullRotation -= TURN_SPEED * deltaTime;
+        }
+        if (input.isRight()) {
+            hullRotation += TURN_SPEED * deltaTime;
+        }
 
-        double newX = x;
-        double newY = y;
+        double speed = 0.0;
+        if (input.isUp()) {
+            speed += FORWARD_SPEED;
+        }
+        if (input.isDown()) {
+            speed -= REVERSE_SPEED;
+        }
 
-        if (input.isUp()) newY -= moveDistance;
-        if (input.isDown()) newY += moveDistance;
-        if (input.isLeft()) newX -= moveDistance;
-        if (input.isRight()) newX += moveDistance;
-
-        // Store potential new position (collision will be checked by service)
-        this.x = newX;
-        this.y = newY;
+        if (speed != 0.0) {
+            this.x += Math.cos(hullRotation) * speed * deltaTime;
+            this.y += Math.sin(hullRotation) * speed * deltaTime;
+        }
     }
 
     public void takeDamage(int damage, Tank attacker) {
