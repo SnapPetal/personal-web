@@ -35,7 +35,7 @@ jobs:
         run: scripts/lint-godot.sh
 
   export-godot:
-    name: Export Godot games
+    name: Export Godot tank game
     runs-on: ubuntu-24.04
     container:
       image: barichello/godot-ci:4.7.2
