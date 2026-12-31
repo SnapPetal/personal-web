@@ -21,12 +21,6 @@ const OFFLINE_DESPAWN_DIST := 1400.0
 
 const ASSET_COLORS := ["A", "B", "C", "D"]
 const BLENDER_ASSET_DIR := "res://assets/blender/"
-const WORLD1_TERRAIN_TILES := [
-	"terrain_w1_grass_01.png",
-	"terrain_w1_grass_02.png",
-	"terrain_w1_dirt_01.png",
-	"terrain_w1_rocky_01.png"
-]
 const WRECK_DEBRIS_FILES := ["wreck_debris_01.png", "wreck_debris_02.png"]
 const SHELL_NAMES := ["Light_Shell", "Medium_Shell", "Heavy_Shell", "Sniper_Shell"]
 const EXPLOSION_NAMES := [
@@ -168,7 +162,7 @@ func _move_player(delta: float) -> void:
 		return
 	var speed := TANK_SPEED if throttle > 0.0 else TANK_SPEED * REVERSE_SPEED_RATIO
 	var step := Vector2.RIGHT.rotated(player_hull_angle) * (throttle * speed * delta)
-	var nearby_walls := _offline_walls_near(player_position, 1)
+	var nearby_walls := OpenWorld.walls_near(player_position, 1)
 
 	var next_x := Vector2(player_position.x + step.x, player_position.y)
 	if not _tank_hits_walls(next_x, nearby_walls):
@@ -223,7 +217,7 @@ func _update_bullets(delta: float) -> void:
 		bullet["distance"] = float(bullet["distance"]) + step.length()
 		var bullet_pos: Vector2 = bullet["position"]
 		var hit := false
-		for wall_rect in _offline_walls_near(bullet_pos, 1):
+		for wall_rect in OpenWorld.walls_near(bullet_pos, 1):
 			if wall_rect.has_point(bullet_pos):
 				sfx.play_impact()
 				hit = true
@@ -253,14 +247,10 @@ func _ensure_offline_targets() -> void:
 		var angle := randf_range(0.0, TAU)
 		var dist := randf_range(OFFLINE_SPAWN_MIN_DIST, OFFLINE_SPAWN_MAX_DIST)
 		var candidate := player_position + Vector2.RIGHT.rotated(angle) * dist
-		if _tank_hits_walls(candidate, _offline_walls_near(candidate, 1)):
+		if _tank_hits_walls(candidate, OpenWorld.walls_near(candidate, 1)):
 			continue
 		targets.append(
-			{
-				"position": candidate,
-				"color": 1 + randi() % 3,
-				"variant": 1 + randi() % 8
-			}
+			{"position": candidate, "color": 1 + randi() % 3, "variant": 1 + randi() % 8}
 		)
 
 
@@ -508,8 +498,7 @@ func _handle_server_message(message: String) -> void:
 
 func _tank_world_position(tank: Dictionary) -> Vector2:
 	return Vector2(
-		float(tank.get("x", 0.0)) + TANK_HALF_SIZE,
-		float(tank.get("y", 0.0)) + TANK_HALF_SIZE
+		float(tank.get("x", 0.0)) + TANK_HALF_SIZE, float(tank.get("y", 0.0)) + TANK_HALF_SIZE
 	)
 
 
@@ -584,9 +573,9 @@ func _update_debris(delta: float) -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, VIEWPORT_SIZE), Color("101827"))
-	_draw_infinite_ground()
+	OpenWorld.draw_infinite_ground(self, camera_position, VIEWPORT_SIZE, _load_asset)
 	_draw_tread_marks()
-	_draw_open_world_props()
+	OpenWorld.draw_open_world_props(self, camera_position, VIEWPORT_SIZE, _load_asset)
 
 	var font := ThemeDB.fallback_font
 	if server_connected:
@@ -601,134 +590,10 @@ func _draw() -> void:
 		_draw_lobby(font)
 
 
-func _draw_infinite_ground() -> void:
-	var top_left := camera_position - VIEWPORT_SIZE / 2.0
-	var start_tx := int(floorf(top_left.x / GROUND_TILE_SIZE))
-	var start_ty := int(floorf(top_left.y / GROUND_TILE_SIZE))
-	var end_tx := int(floorf((top_left.x + VIEWPORT_SIZE.x) / GROUND_TILE_SIZE)) + 1
-	var end_ty := int(floorf((top_left.y + VIEWPORT_SIZE.y) / GROUND_TILE_SIZE)) + 1
-	var end_x := top_left.x + VIEWPORT_SIZE.x + GROUND_TILE_SIZE
-	var end_y := top_left.y + VIEWPORT_SIZE.y + GROUND_TILE_SIZE
-
-	for ty in range(start_ty, end_ty + 1):
-		for tx in range(start_tx, end_tx + 1):
-			var tile_file: String = WORLD1_TERRAIN_TILES[_world1_terrain_index(tx, ty)]
-			var world_pos := Vector2(float(tx) * GROUND_TILE_SIZE, float(ty) * GROUND_TILE_SIZE)
-			draw_texture_rect(
-				_load_asset(BLENDER_ASSET_DIR + tile_file),
-				Rect2(_world_to_screen(world_pos), Vector2(GROUND_TILE_SIZE, GROUND_TILE_SIZE)),
-				false,
-				Color(0.92, 0.94, 0.92, 1.0)
-			)
-
-	# Subtle tactical sector grid lines at chunk boundaries
-	var grid_color := Color(0.75, 0.85, 0.90, 0.08)
-	var gx := floorf(top_left.x / CHUNK_SIZE) * CHUNK_SIZE
-	while gx < end_x:
-		var sx := _world_to_screen(Vector2(gx, 0.0)).x
-		draw_line(Vector2(sx, 0.0), Vector2(sx, VIEWPORT_SIZE.y), grid_color, 1.0)
-		gx += CHUNK_SIZE
-	var gy := floorf(top_left.y / CHUNK_SIZE) * CHUNK_SIZE
-	while gy < end_y:
-		var sy := _world_to_screen(Vector2(0.0, gy)).y
-		draw_line(Vector2(0.0, sy), Vector2(VIEWPORT_SIZE.x, sy), grid_color, 1.0)
-		gy += CHUNK_SIZE
-
-
-func _world1_terrain_index(tx: int, ty: int) -> int:
-	# Spawn clearing in chunk (0, 0) uses compacted frontier dirt
-	if tx >= 0 and tx <= 1 and ty >= 0 and ty <= 1:
-		return 2
-	# Group tiles into 2x2 macro biome patches for cohesive frontier regions
-	var bx := int(floorf(float(tx) / 2.0))
-	var by := int(floorf(float(ty) / 2.0))
-	var biome := _chunk_hash(bx, by, 701) % 10
-	if biome < 4:
-		return 0
-	if biome < 7:
-		return 1
-	if biome < 9:
-		return 2
-	return 3
-
-
-func _draw_open_world_props() -> void:
-	var top_left := camera_position - VIEWPORT_SIZE / 2.0 - Vector2(128.0, 128.0)
-	var bottom_right := camera_position + VIEWPORT_SIZE / 2.0 + Vector2(128.0, 128.0)
-	var min_cx := int(floorf(top_left.x / CHUNK_SIZE))
-	var max_cx := int(floorf(bottom_right.x / CHUNK_SIZE))
-	var min_cy := int(floorf(top_left.y / CHUNK_SIZE))
-	var max_cy := int(floorf(bottom_right.y / CHUNK_SIZE))
-
-	for cx in range(min_cx, max_cx + 1):
-		for cy in range(min_cy, max_cy + 1):
-			_draw_chunk_decor(cx, cy)
-
-
-func _draw_chunk_decor(cx: int, cy: int) -> void:
-	var origin := Vector2(float(cx) * CHUNK_SIZE, float(cy) * CHUNK_SIZE)
-	var track_pos := origin + Vector2(
-		64.0 + _chunk_frac(cx, cy, 1) * (CHUNK_SIZE - 128.0),
-		64.0 + _chunk_frac(cx, cy, 2) * (CHUNK_SIZE - 128.0)
-	)
-	var track_idx := 1 + (_chunk_hash(cx, cy, 3) & 1)
-	var track_path := "res://assets/craftpix/PNG/Effects/Tire_Track_%02d.png" % track_idx
-	draw_texture_rect(
-		_load_asset(track_path),
-		Rect2(_world_to_screen(track_pos) - Vector2(28.0, 28.0), Vector2(56.0, 56.0)),
-		false,
-		Color(0.15, 0.20, 0.28, 0.36)
-	)
-	if not (cx == 0 and cy == 0) and (_chunk_hash(cx, cy, 5) % 3) == 0:
-		var crater_pos := origin + Vector2(
-			96.0 + _chunk_frac(cx, cy, 6) * (CHUNK_SIZE - 192.0),
-			96.0 + _chunk_frac(cx, cy, 7) * (CHUNK_SIZE - 192.0)
-		)
-		var crater_size := 52.0 + _chunk_frac(cx, cy, 8) * 34.0
-		var crater_screen := _world_to_screen(crater_pos)
-		draw_set_transform(crater_screen, _chunk_frac(cx, cy, 9) * TAU)
-		draw_texture_rect(
-			_load_asset(BLENDER_ASSET_DIR + "terrain_w1_crater.png"),
-			Rect2(
-				Vector2(-crater_size / 2.0, -crater_size / 2.0),
-				Vector2(crater_size, crater_size)
-			),
-			false,
-			Color(1.0, 1.0, 1.0, 0.82)
-		)
-		draw_set_transform(Vector2.ZERO, 0.0)
-
-	var prop_files := ["pine_tree.png", "rock_outcrop.png", "supply_crate.png"]
-	var prop_sizes := [54.0, 44.0, 28.0]
-	var prop_count := 3 + (_chunk_hash(cx, cy, 4) % 3)
-	for i in range(prop_count):
-		var salt := 10 + i * 7
-		var world_pos := origin + Vector2(
-			40.0 + _chunk_frac(cx, cy, salt) * (CHUNK_SIZE - 80.0),
-			40.0 + _chunk_frac(cx, cy, salt + 1) * (CHUNK_SIZE - 80.0)
-		)
-		# Keep spawn clearing center open in chunk (0, 0)
-		if cx == 0 and cy == 0 and world_pos.distance_to(Vector2(256.0, 256.0)) < 140.0:
-			continue
-		var kind_roll := _chunk_hash(cx, cy, salt + 2) % 10
-		var kind := 0 if kind_roll < 5 else (1 if kind_roll < 8 else 2)
-		var size: float = prop_sizes[kind] * (0.85 + _chunk_frac(cx, cy, salt + 3) * 0.30)
-		var rot := _chunk_frac(cx, cy, salt + 4) * TAU
-		var screen_pos := _world_to_screen(world_pos)
-		draw_circle(screen_pos + Vector2(3.0, 4.0), size * 0.36, Color(0.03, 0.05, 0.06, 0.35))
-		draw_set_transform(screen_pos, rot)
-		draw_texture_rect(
-			_load_asset(BLENDER_ASSET_DIR + prop_files[kind]),
-			Rect2(Vector2(-size / 2.0, -size / 2.0), Vector2(size, size)),
-			false
-		)
-		draw_set_transform(Vector2.ZERO, 0.0)
-
-
 func _draw_offline_state() -> void:
-	for wall_rect in _offline_walls_near(camera_position, 2):
+	for wall_rect in OpenWorld.walls_near(camera_position, 2):
 		var screen_rect := Rect2(_world_to_screen(wall_rect.position), wall_rect.size)
-		_draw_wall_asset(screen_rect)
+		OpenWorld.draw_wall_asset(self, screen_rect, _load_asset)
 	for target in targets:
 		var target_pos: Vector2 = target["position"]
 		var aim_angle := target_pos.angle_to_point(player_position)
@@ -764,7 +629,7 @@ func _draw_server_state(font: Font) -> void:
 	for wall in server_walls:
 		var world_pos := Vector2(float(wall.get("x", 0.0)), float(wall.get("y", 0.0)))
 		var wall_size := Vector2(float(wall.get("width", 0.0)), float(wall.get("height", 0.0)))
-		_draw_wall_asset(Rect2(_world_to_screen(world_pos), wall_size))
+		OpenWorld.draw_wall_asset(self, Rect2(_world_to_screen(world_pos), wall_size), _load_asset)
 	for projectile_index in range(server_projectiles.size()):
 		var projectile: Dictionary = server_projectiles[projectile_index]
 		var proj_screen := _world_to_screen(
@@ -886,8 +751,10 @@ func _draw_hud(font: Font) -> void:
 	draw_string(
 		font,
 		Vector2(540, 50),
-		"POS (%d, %d) · SECTOR (%d, %d)"
-		% [int(player_position.x), int(player_position.y), sector_x, sector_y],
+		(
+			"POS (%d, %d) · SECTOR (%d, %d)"
+			% [int(player_position.x), int(player_position.y), sector_x, sector_y]
+		),
 		HORIZONTAL_ALIGNMENT_LEFT,
 		-1,
 		13,
@@ -921,8 +788,9 @@ func _draw_minimap() -> void:
 	if server_connected:
 		for wall in server_walls:
 			var rel := (
-				Vector2(float(wall.get("x", 0.0)), float(wall.get("y", 0.0))) - player_position
-			) * radar_scale
+				(Vector2(float(wall.get("x", 0.0)), float(wall.get("y", 0.0))) - player_position)
+				* radar_scale
+			)
 			var sz := Vector2(
 				maxf(2.0, float(wall.get("width", 0.0)) * radar_scale),
 				maxf(2.0, float(wall.get("height", 0.0)) * radar_scale)
@@ -940,11 +808,10 @@ func _draw_minimap() -> void:
 				var blip := Color("5eead4") if tank_id == local_tank_id else Color("ff6b6b")
 				draw_circle(pt, 3.0, blip)
 	else:
-		for wall_rect in _offline_walls_near(player_position, 2):
+		for wall_rect in OpenWorld.walls_near(player_position, 2):
 			var pt := map_center + (wall_rect.position - player_position) * radar_scale
 			var sz := Vector2(
-				maxf(2.0, wall_rect.size.x * radar_scale),
-				maxf(2.0, wall_rect.size.y * radar_scale)
+				maxf(2.0, wall_rect.size.x * radar_scale), maxf(2.0, wall_rect.size.y * radar_scale)
 			)
 			if map_rect.has_point(pt):
 				draw_rect(Rect2(pt, sz), Color(0.55, 0.63, 0.72, 0.75), true)
@@ -1014,96 +881,6 @@ func _draw_lobby(font: Font) -> void:
 	)
 
 
-func _draw_wall_asset(wall_rect: Rect2) -> void:
-	var shadow_rect := Rect2(wall_rect.position + Vector2(3.0, 4.0), wall_rect.size)
-	draw_rect(shadow_rect, Color(0.03, 0.05, 0.07, 0.42), true)
-	if wall_rect.size.x >= 50.0 and wall_rect.size.y >= 50.0:
-		draw_texture_rect(
-			_load_asset(BLENDER_ASSET_DIR + "bunker_block.png"), wall_rect, false
-		)
-		return
-	var barrier_texture := _load_asset(BLENDER_ASSET_DIR + "concrete_barrier.png")
-	if wall_rect.size.x >= wall_rect.size.y:
-		var seg_width: float = maxf(wall_rect.size.y * 2.5, 48.0)
-		var cursor_x: float = wall_rect.position.x
-		var end_x: float = wall_rect.position.x + wall_rect.size.x
-		while cursor_x < end_x:
-			var draw_w: float = minf(seg_width, end_x - cursor_x)
-			draw_texture_rect(
-				barrier_texture,
-				Rect2(cursor_x, wall_rect.position.y, draw_w, wall_rect.size.y),
-				false
-			)
-			cursor_x += seg_width
-	else:
-		var seg_height: float = maxf(wall_rect.size.x * 2.5, 48.0)
-		var cursor_y: float = wall_rect.position.y
-		var end_y: float = wall_rect.position.y + wall_rect.size.y
-		while cursor_y < end_y:
-			var draw_h: float = minf(seg_height, end_y - cursor_y)
-			var center := Vector2(
-				wall_rect.position.x + wall_rect.size.x / 2.0, cursor_y + draw_h / 2.0
-			)
-			draw_set_transform(center, PI / 2.0)
-			draw_texture_rect(
-				barrier_texture,
-				Rect2(-draw_h / 2.0, -wall_rect.size.x / 2.0, draw_h, wall_rect.size.x),
-				false
-			)
-			draw_set_transform(Vector2.ZERO, 0.0)
-			cursor_y += seg_height
-
-
-func _offline_walls_near(world_pos: Vector2, chunk_radius: int) -> Array[Rect2]:
-	var center_cx := int(floorf(world_pos.x / CHUNK_SIZE))
-	var center_cy := int(floorf(world_pos.y / CHUNK_SIZE))
-	var walls: Array[Rect2] = []
-	for cx in range(center_cx - chunk_radius, center_cx + chunk_radius + 1):
-		for cy in range(center_cy - chunk_radius, center_cy + chunk_radius + 1):
-			walls.append_array(_offline_walls_for_chunk(cx, cy))
-	return walls
-
-
-func _offline_walls_for_chunk(cx: int, cy: int) -> Array[Rect2]:
-	var ox := float(cx) * CHUNK_SIZE
-	var oy := float(cy) * CHUNK_SIZE
-	if cx == 0 and cy == 0:
-		return [
-			Rect2(ox + 48.0, oy + 48.0, 140.0, 24.0),
-			Rect2(ox + CHUNK_SIZE - 188.0, oy + CHUNK_SIZE - 72.0, 140.0, 24.0)
-		]
-	var layout := _chunk_hash(cx, cy, 99) % 5
-	var off_x := 64.0 + _chunk_frac(cx, cy, 100) * (CHUNK_SIZE - 268.0)
-	var off_y := 64.0 + _chunk_frac(cx, cy, 101) * (CHUNK_SIZE - 268.0)
-	match layout:
-		0:
-			return [Rect2(ox + off_x, oy + off_y, 96.0, 96.0)]
-		1:
-			return [Rect2(ox + off_x, oy + off_y, 140.0, 24.0)]
-		2:
-			return [Rect2(ox + off_x, oy + off_y, 24.0, 140.0)]
-		3:
-			return [
-				Rect2(ox + 72.0, oy + 72.0, 96.0, 96.0),
-				Rect2(ox + 296.0, oy + 360.0, 140.0, 24.0)
-			]
-		_:
-			return [
-				Rect2(ox + 80.0, oy + 340.0, 140.0, 24.0),
-				Rect2(ox + 360.0, oy + 80.0, 24.0, 140.0)
-			]
-
-
-func _chunk_hash(cx: int, cy: int, salt: int) -> int:
-	var h := (cx * 374761393) ^ (cy * 668265263) ^ (salt * 1442695041)
-	h = (h ^ (h >> 13)) * 1274126177
-	return abs(h ^ (h >> 16))
-
-
-func _chunk_frac(cx: int, cy: int, salt: int) -> float:
-	return float(_chunk_hash(cx, cy, salt) % 10000) / 10000.0
-
-
 func _draw_tank_sprite(
 	position: Vector2,
 	hull_angle: float,
@@ -1132,8 +909,12 @@ func _draw_tank_sprite(
 		"res://assets/craftpix/PNG/Tracks/Track_%d_%s.png" % [track_variant, right_code]
 	)
 	draw_set_transform(position, hull_angle + PI / 2.0)
-	draw_texture_rect(_load_asset(left_track_path), Rect2(-27.0, -27.0, 11.0, 54.0), false, modulate)
-	draw_texture_rect(_load_asset(right_track_path), Rect2(16.0, -27.0, 11.0, 54.0), false, modulate)
+	draw_texture_rect(
+		_load_asset(left_track_path), Rect2(-27.0, -27.0, 11.0, 54.0), false, modulate
+	)
+	draw_texture_rect(
+		_load_asset(right_track_path), Rect2(16.0, -27.0, 11.0, 54.0), false, modulate
+	)
 	draw_texture_rect(_load_asset(hull_path), Rect2(-28.0, -28.0, 56.0, 56.0), false, modulate)
 	draw_set_transform(position, turret_angle + PI / 2.0)
 	draw_texture_rect(_load_asset(gun_path), Rect2(-28.0, -28.0, 56.0, 56.0), false, modulate)
