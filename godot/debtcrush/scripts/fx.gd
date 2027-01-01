@@ -68,9 +68,10 @@ func spawn_beam(
 	tw.set_parallel(true)
 	tw.tween_property(outer, "modulate:a", 0.0, 0.28).set_ease(Tween.EASE_OUT)
 	tw.tween_property(core, "modulate:a", 0.0, 0.22).set_ease(Tween.EASE_OUT)
-	tw.chain().tween_callback(func() -> void:
-		outer.queue_free()
-		core.queue_free()
+	tw.chain().tween_callback(
+		func() -> void:
+			outer.queue_free()
+			core.queue_free()
 	)
 
 
@@ -248,19 +249,35 @@ class _BoardBackdrop:
 
 		for r in range(_grid_size):
 			for c in range(_grid_size):
-				var cell_rect := Rect2(
-					_origin + Vector2(float(c) * _cell_size, float(r) * _cell_size),
-					Vector2(_cell_size, _cell_size),
-				).grow(-2.5)
+				var cell_rect := (
+					Rect2(
+						_origin + Vector2(float(c) * _cell_size, float(r) * _cell_size),
+						Vector2(_cell_size, _cell_size),
+					)
+					. grow(-2.5)
+				)
 				var is_light := (r + c) % 2 == 0
 				draw_style_box(light_sb if is_light else dark_sb, cell_rect)
 
 		# Hover highlight or Hammer target reticle
-		if _hover_cell.x >= 0 and _hover_cell.x < _grid_size and _hover_cell.y >= 0 and _hover_cell.y < _grid_size:
-			var hrect := Rect2(
-				_origin + Vector2(float(_hover_cell.x) * _cell_size, float(_hover_cell.y) * _cell_size),
-				Vector2(_cell_size, _cell_size),
-			).grow(-2.0)
+		if (
+			_hover_cell.x >= 0
+			and _hover_cell.x < _grid_size
+			and _hover_cell.y >= 0
+			and _hover_cell.y < _grid_size
+		):
+			var hrect := (
+				Rect2(
+					(
+						_origin
+						+ Vector2(
+							float(_hover_cell.x) * _cell_size, float(_hover_cell.y) * _cell_size
+						)
+					),
+					Vector2(_cell_size, _cell_size),
+				)
+				. grow(-2.0)
+			)
 			var hsb := StyleBoxFlat.new()
 			hsb.set_corner_radius_all(9)
 			if _hammer_armed:
@@ -286,14 +303,22 @@ class _AmbientBackground:
 		_size = vp_size
 		if _orbs.is_empty():
 			for _i in range(18):
-				_orbs.append({
-					"pos": Vector2(randf() * maxf(vp_size.x, 960.0), randf() * maxf(vp_size.y, 640.0)),
-					"radius": randf_range(16.0, 62.0),
-					"speed": randf_range(8.0, 22.0),
-					"drift": randf_range(-10.0, 10.0),
-					"alpha": randf_range(0.03, 0.08),
-					"warm": randf() > 0.65,
-				})
+				(
+					_orbs
+					. append(
+						{
+							"pos":
+							Vector2(
+								randf() * maxf(vp_size.x, 960.0), randf() * maxf(vp_size.y, 640.0)
+							),
+							"radius": randf_range(16.0, 62.0),
+							"speed": randf_range(8.0, 22.0),
+							"drift": randf_range(-10.0, 10.0),
+							"alpha": randf_range(0.03, 0.08),
+							"warm": randf() > 0.65,
+						}
+					)
+				)
 		queue_redraw()
 
 	func set_hustle_active(active: bool) -> void:
@@ -328,7 +353,12 @@ class _AmbientBackground:
 				true,
 			)
 		for orb in _orbs:
-			var col := Color(1.0, 0.84, 0.30, float(orb["alpha"]) * (1.8 if _hustle_active else 1.0)) if bool(orb["warm"]) else Color(0.32, 0.68, 1.0, float(orb["alpha"]))
+			var alpha := float(orb["alpha"])
+			var col := (
+				Color(1.0, 0.84, 0.30, alpha * (1.8 if _hustle_active else 1.0))
+				if bool(orb["warm"])
+				else Color(0.32, 0.68, 1.0, alpha)
+			)
 			draw_circle(orb["pos"], float(orb["radius"]), col)
 
 
@@ -343,12 +373,17 @@ class _SparkBurst:
 		for _i in range(count):
 			var angle := randf() * TAU
 			var speed := randf_range(85.0, 210.0)
-			_sparks.append({
-				"pos": Vector2.ZERO,
-				"vel": Vector2(cos(angle), sin(angle)) * speed,
-				"size": randf_range(3.5, 7.5),
-				"color": color if randf() > 0.25 else Color(1.0, 0.98, 0.92),
-			})
+			(
+				_sparks
+				. append(
+					{
+						"pos": Vector2.ZERO,
+						"vel": Vector2(cos(angle), sin(angle)) * speed,
+						"size": randf_range(3.5, 7.5),
+						"color": color if randf() > 0.25 else Color(1.0, 0.98, 0.92),
+					}
+				)
+			)
 
 	func _process(delta: float) -> void:
 		_elapsed += delta
@@ -388,15 +423,21 @@ class _ConfettiShower:
 			Color(0.75, 0.52, 1.0),
 		]
 		for _i in range(42):
-			_pieces.append({
-				"pos": Vector2(
-					board_origin.x + randf() * board_px,
-					board_origin.y + randf_range(-20.0, board_px * 0.25),
-				),
-				"vel": Vector2(randf_range(-90.0, 90.0), randf_range(-160.0, -40.0)),
-				"size": Vector2(randf_range(6.0, 11.0), randf_range(4.0, 7.0)),
-				"color": palette[randi() % palette.size()],
-			})
+			(
+				_pieces
+				. append(
+					{
+						"pos":
+						Vector2(
+							board_origin.x + randf() * board_px,
+							board_origin.y + randf_range(-20.0, board_px * 0.25),
+						),
+						"vel": Vector2(randf_range(-90.0, 90.0), randf_range(-160.0, -40.0)),
+						"size": Vector2(randf_range(6.0, 11.0), randf_range(4.0, 7.0)),
+						"color": palette[randi() % palette.size()],
+					}
+				)
+			)
 
 	func _process(delta: float) -> void:
 		_elapsed += delta
@@ -446,4 +487,6 @@ class _ShockwaveRing:
 	func _draw() -> void:
 		var col := Color(_color.r, _color.g, _color.b, _alpha)
 		draw_arc(Vector2.ZERO, _radius, 0.0, TAU, 40, col, 5.0)
-		draw_arc(Vector2.ZERO, _radius * 0.72, 0.0, TAU, 32, Color(1.0, 1.0, 1.0, _alpha * 0.55), 2.5)
+		draw_arc(
+			Vector2.ZERO, _radius * 0.72, 0.0, TAU, 32, Color(1.0, 1.0, 1.0, _alpha * 0.55), 2.5
+		)

@@ -226,12 +226,16 @@ class _SpecialOverlay:
 		var r := _visual_size * 0.48
 		if _selected:
 			var sel_pulse := 0.72 + 0.28 * sin(_time * 8.0)
-			draw_arc(Vector2.ZERO, r + 2.0, 0.0, TAU, 32, Color(1.0, 0.94, 0.55, 0.9 * sel_pulse), 3.0)
+			draw_arc(
+				Vector2.ZERO, r + 2.0, 0.0, TAU, 32, Color(1.0, 0.94, 0.55, 0.9 * sel_pulse), 3.0
+			)
 
 		if _special_type == Special.SNOWBALL_H:
 			var p := 0.75 + 0.25 * sin(_time * 6.0)
 			draw_circle(Vector2.ZERO, r * 0.92, Color(0.35, 0.88, 1.0, 0.14 * p))
-			draw_line(Vector2(-r * 0.86, 0), Vector2(r * 0.86, 0), Color(0.85, 0.98, 1.0, 0.92), 3.0)
+			draw_line(
+				Vector2(-r * 0.86, 0), Vector2(r * 0.86, 0), Color(0.85, 0.98, 1.0, 0.92), 3.0
+			)
 			draw_colored_polygon(
 				PackedVector2Array([Vector2(-r, 0), Vector2(-r * 0.72, -6), Vector2(-r * 0.72, 6)]),
 				Color(0.85, 0.98, 1.0, 0.96),
@@ -243,7 +247,9 @@ class _SpecialOverlay:
 		elif _special_type == Special.SNOWBALL_V:
 			var p := 0.75 + 0.25 * sin(_time * 6.0)
 			draw_circle(Vector2.ZERO, r * 0.92, Color(0.35, 0.88, 1.0, 0.14 * p))
-			draw_line(Vector2(0, -r * 0.86), Vector2(0, r * 0.86), Color(0.85, 0.98, 1.0, 0.92), 3.0)
+			draw_line(
+				Vector2(0, -r * 0.86), Vector2(0, r * 0.86), Color(0.85, 0.98, 1.0, 0.92), 3.0
+			)
 			draw_colored_polygon(
 				PackedVector2Array([Vector2(0, -r), Vector2(-6, -r * 0.72), Vector2(6, -r * 0.72)]),
 				Color(0.85, 0.98, 1.0, 0.96),
@@ -260,5 +266,21 @@ class _SpecialOverlay:
 			var p := 0.72 + 0.28 * sin(_time * 6.5)
 			draw_circle(Vector2.ZERO, r, Color(1.0, 0.88, 0.32, 0.18 * p))
 			var start_a := _time * 1.8
-			draw_arc(Vector2.ZERO, r + 1.0, start_a, start_a + PI * 1.35, 28, Color(1.0, 0.92, 0.42, 0.92), 3.2)
-			draw_arc(Vector2.ZERO, r + 1.0, start_a + PI * 1.5, start_a + TAU - 0.15, 16, Color(0.45, 0.95, 1.0, 0.88), 3.0)
+			draw_arc(
+				Vector2.ZERO,
+				r + 1.0,
+				start_a,
+				start_a + PI * 1.35,
+				28,
+				Color(1.0, 0.92, 0.42, 0.92),
+				3.2
+			)
+			draw_arc(
+				Vector2.ZERO,
+				r + 1.0,
+				start_a + PI * 1.5,
+				start_a + TAU - 0.15,
+				16,
+				Color(0.45, 0.95, 1.0, 0.88),
+				3.0,
+			)

@@ -667,7 +667,9 @@ func update_hustle(charge: int, max_charge: int, active_moves: int, max_moves: i
 		_hustle_bar.max_value = float(maxi(1, max_moves))
 		_hustle_bar.value = float(active_moves)
 	else:
-		var pct := int(roundf(100.0 * float(clampi(charge, 0, max_charge)) / float(maxi(1, max_charge))))
+		var pct := int(
+			roundf(100.0 * float(clampi(charge, 0, max_charge)) / float(maxi(1, max_charge)))
+		)
 		_lbl_hustle.text = "SIDE HUSTLE: %d%%" % pct
 		_lbl_hustle.add_theme_color_override("font_color", Color(0.68, 0.84, 1.0))
 		_hustle_fill.bg_color = Color(0.36, 0.72, 1.0)
@@ -750,8 +752,11 @@ func show_overlay(
 	tw.set_parallel(true)
 	if _overlay_scrim != null:
 		tw.tween_property(_overlay_scrim, "modulate:a", 1.0, 0.22)
-	tw.tween_property(_overlay_panel, "scale", Vector2.ONE, 0.26).set_trans(Tween.TRANS_BACK).set_ease(
-		Tween.EASE_OUT
+	(
+		tw
+		. tween_property(_overlay_panel, "scale", Vector2.ONE, 0.26)
+		. set_trans(Tween.TRANS_BACK)
+		. set_ease(Tween.EASE_OUT)
 	)
 	tw.tween_property(_overlay_panel, "modulate:a", 1.0, 0.20)
 
