@@ -116,7 +116,7 @@
     <!-- Footer -->
     <footer class="py-4 foosball-footer mt-5">
         <div class="container text-center">
-            <p class="mb-0 text-muted">© 2025-2026 Thon Becker. All rights reserved.</p>
+            <p class="mb-0 text-muted">© 2025-<span th:text="${#temporals.year(#temporals.createNow())}">2027</span> Thon Becker. All rights reserved.</p>
             <p class="mb-0 text-muted"><small th:text="'v' + ${appVersion}"></small></p>
         </div>
     </footer>

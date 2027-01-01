@@ -58,6 +58,7 @@
         <p>For privacy questions or requests, email <a href="mailto:thon@thonbecker.biz">thon@thonbecker.biz</a>.</p>
     </section>
 </main>
-<footer><a class="brand" href="/">Thon Becker</a><span>© 2025-2026 Thon Becker. All rights reserved.</span></footer>
+<footer><a class="brand" href="/">Thon Becker</a><span>© 2025-<span data-current-year>2027</span> Thon Becker. All rights reserved.</span></footer>
+<script>document.querySelectorAll("[data-current-year]").forEach(function (el) { el.textContent = new Date().getFullYear(); });</script>
 </body>
 </html>
