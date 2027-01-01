@@ -183,14 +183,10 @@ static func find_best_move(grid: Array, ice_grid: Array, grid_size: int) -> Arra
 				var tb: DebtTile = grid[nxt.y][nxt.x]
 				if ta == null or tb == null or ta.is_crate or tb.is_crate or ta.locked or tb.locked:
 					continue
-				var is_special := (
-					ta.special == DebtTile.Special.AVALANCHE
-					or tb.special == DebtTile.Special.AVALANCHE
-					or (ta.special != DebtTile.Special.NONE and tb.special != DebtTile.Special.NONE)
-				)
-				if is_special:
-					if 50 > best_score:
-						best_score = 50
+				var special_score := _score_special_swap(ta, tb)
+				if special_score > 0:
+					if special_score > best_score:
+						best_score = special_score
 						best_move = [cur, nxt]
 					continue
 				grid[cur.y][cur.x] = tb
@@ -230,6 +226,25 @@ static func _score_groups(
 					if at != null and at.is_crate:
 						score += 14
 	return score
+
+
+static func _score_special_swap(ta: DebtTile, tb: DebtTile) -> int:
+	var sa := ta.special
+	var sb := tb.special
+	if sa == DebtTile.Special.AVALANCHE and sb == DebtTile.Special.AVALANCHE:
+		return 120
+	if sa == DebtTile.Special.AVALANCHE or sb == DebtTile.Special.AVALANCHE:
+		var other := sb if sa == DebtTile.Special.AVALANCHE else sa
+		if other != DebtTile.Special.NONE:
+			return 110
+		return 65
+	if sa == DebtTile.Special.NONE or sb == DebtTile.Special.NONE:
+		return 0
+	if sa == DebtTile.Special.BUDGET_BOMB and sb == DebtTile.Special.BUDGET_BOMB:
+		return 95
+	if sa == DebtTile.Special.BUDGET_BOMB or sb == DebtTile.Special.BUDGET_BOMB:
+		return 90
+	return 80
 
 
 static func pick_non_matching_type(

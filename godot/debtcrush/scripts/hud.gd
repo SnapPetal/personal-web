@@ -9,6 +9,9 @@ signal mute_toggled
 signal music_toggled
 signal sign_in_requested
 signal sign_out_requested
+signal hammer_requested
+signal extra_moves_requested
+signal shuffle_requested
 
 var _main_panel: PanelContainer
 var _main_vbox: VBoxContainer
@@ -25,6 +28,9 @@ var _lbl_moves_hdr: Label
 var _lbl_moves: Label
 var _lbl_paid_hdr: Label
 var _lbl_paid_total: Label
+var _lbl_hustle: Label
+var _hustle_bar: ProgressBar
+var _hustle_fill: StyleBoxFlat
 var _lbl_combo: Label
 var _lbl_stars: Label
 var _lbl_objective: Label
@@ -35,13 +41,19 @@ var _progress_bar: ProgressBar
 var _btn_mute: Button
 var _btn_music: Button
 var _guide_card: PanelContainer
+var _booster_row: HBoxContainer
+var _btn_hammer: Button
+var _btn_extra_moves: Button
+var _btn_shuffle: Button
 var _btn_row: HBoxContainer
 var _save_row: HBoxContainer
+var _overlay_scrim: ColorRect
 var _overlay_panel: PanelContainer
 var _overlay_title: Label
 var _overlay_body: Label
 var _overlay_stars: Label
 var _overlay_primary_btn: Button
+var _progress_tween: Tween
 
 
 func setup(tex_snowball: Texture2D, tex_bomb: Texture2D, tex_avalanche: Texture2D) -> void:
@@ -102,6 +114,7 @@ func _build_panel(
 
 	_build_debt_card(_main_vbox)
 	_build_stats_row(_main_vbox)
+	_build_hustle_bar(_main_vbox)
 
 	_lbl_combo = Label.new()
 	_lbl_combo.text = "Match 3+ to crush debt!"
@@ -111,6 +124,7 @@ func _build_panel(
 	_main_vbox.add_child(_lbl_combo)
 
 	_build_guide_card(_main_vbox, tex_snowball, tex_bomb, tex_avalanche)
+	_build_booster_row(_main_vbox)
 	_build_action_buttons(_main_vbox)
 	_build_save_row(_main_vbox)
 
@@ -128,11 +142,14 @@ func _build_bottom_panel() -> void:
 
 func _make_panel_style(margin: int) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.13, 0.16, 0.28, 0.96)
-	style.border_color = Color(0.32, 0.42, 0.68, 0.65)
+	style.bg_color = Color(0.12, 0.15, 0.27, 0.96)
+	style.border_color = Color(0.36, 0.48, 0.78, 0.72)
 	style.set_border_width_all(2)
 	style.set_corner_radius_all(18)
 	style.set_content_margin_all(margin)
+	style.shadow_color = Color(0.02, 0.03, 0.08, 0.55)
+	style.shadow_size = 14
+	style.shadow_offset = Vector2(0, 6)
 	return style
 
 
@@ -226,6 +243,34 @@ func _build_stats_row(parent: VBoxContainer) -> void:
 	paid_box.add_child(_lbl_paid_total)
 
 
+func _build_hustle_bar(parent: VBoxContainer) -> void:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 2)
+	parent.add_child(box)
+
+	_lbl_hustle = Label.new()
+	_lbl_hustle.text = "SIDE HUSTLE: 0%"
+	_lbl_hustle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lbl_hustle.add_theme_font_size_override("font_size", 11)
+	_lbl_hustle.add_theme_color_override("font_color", Color(0.68, 0.84, 1.0))
+	box.add_child(_lbl_hustle)
+
+	_hustle_bar = ProgressBar.new()
+	_hustle_bar.custom_minimum_size = Vector2(0, 10)
+	_hustle_bar.max_value = 100.0
+	_hustle_bar.value = 0.0
+	_hustle_bar.show_percentage = false
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0.16, 0.20, 0.34)
+	bg.set_corner_radius_all(5)
+	_hustle_fill = StyleBoxFlat.new()
+	_hustle_fill.bg_color = Color(0.36, 0.72, 1.0)
+	_hustle_fill.set_corner_radius_all(5)
+	_hustle_bar.add_theme_stylebox_override("background", bg)
+	_hustle_bar.add_theme_stylebox_override("fill", _hustle_fill)
+	box.add_child(_hustle_bar)
+
+
 func _build_guide_card(
 	parent: VBoxContainer,
 	tex_snowball: Texture2D,
@@ -248,6 +293,52 @@ func _build_guide_card(
 	guide_box.add_child(_make_legend_row(tex_snowball, "4-Match: Snowball (Row/Col)"))
 	guide_box.add_child(_make_legend_row(tex_bomb, "L/T-Match: Budget Bomb (3x3)"))
 	guide_box.add_child(_make_legend_row(tex_avalanche, "5-Match: Avalanche (All Color)"))
+
+	var combo_tip := Label.new()
+	combo_tip.text = "Swap any 2 Power-Ups for Super Combos!"
+	combo_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	combo_tip.add_theme_font_size_override("font_size", 11)
+	combo_tip.add_theme_color_override("font_color", Color(1.0, 0.86, 0.34))
+	guide_box.add_child(combo_tip)
+
+
+func _build_booster_row(parent: VBoxContainer) -> void:
+	_booster_row = HBoxContainer.new()
+	_booster_row.add_theme_constant_override("separation", 6)
+	parent.add_child(_booster_row)
+
+	_btn_hammer = _make_pill_button(
+		"Hammer (1)",
+		Vector2(0, 32),
+		Color(0.45, 0.30, 0.12),
+		Color(0.60, 0.40, 0.16),
+		Color(1.0, 0.78, 0.28, 0.85),
+	)
+	_btn_hammer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_hammer.pressed.connect(func() -> void: hammer_requested.emit())
+	_booster_row.add_child(_btn_hammer)
+
+	_btn_extra_moves = _make_pill_button(
+		"+5 Moves (1)",
+		Vector2(0, 32),
+		Color(0.12, 0.42, 0.30),
+		Color(0.16, 0.56, 0.40),
+		Color(0.36, 0.92, 0.64, 0.85),
+	)
+	_btn_extra_moves.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_extra_moves.pressed.connect(func() -> void: extra_moves_requested.emit())
+	_booster_row.add_child(_btn_extra_moves)
+
+	_btn_shuffle = _make_pill_button(
+		"Shuffle (1)",
+		Vector2(0, 32),
+		Color(0.16, 0.32, 0.52),
+		Color(0.22, 0.44, 0.68),
+		Color(0.46, 0.84, 1.0, 0.85),
+	)
+	_btn_shuffle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_shuffle.pressed.connect(func() -> void: shuffle_requested.emit())
+	_booster_row.add_child(_btn_shuffle)
 
 
 func _build_action_buttons(parent: VBoxContainer) -> void:
@@ -312,16 +403,25 @@ func _build_save_row(parent: VBoxContainer) -> void:
 
 
 func _build_overlay() -> void:
+	_overlay_scrim = ColorRect.new()
+	_overlay_scrim.color = Color(0.03, 0.04, 0.10, 0.58)
+	_overlay_scrim.visible = false
+	_overlay_scrim.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_overlay_scrim)
+
 	_overlay_panel = PanelContainer.new()
 	_overlay_panel.position = Vector2(442.0, 178.0)
 	_overlay_panel.size = Vector2(420.0, 280.0)
 	_overlay_panel.visible = false
 	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.11, 0.14, 0.26, 0.97)
-	st.border_color = Color(1.0, 0.84, 0.26, 0.92)
+	st.bg_color = Color(0.10, 0.13, 0.25, 0.98)
+	st.border_color = Color(1.0, 0.84, 0.26, 0.95)
 	st.set_border_width_all(3)
-	st.set_corner_radius_all(20)
+	st.set_corner_radius_all(22)
 	st.set_content_margin_all(24)
+	st.shadow_color = Color(0.0, 0.0, 0.04, 0.72)
+	st.shadow_size = 24
+	st.shadow_offset = Vector2(0, 10)
 	_overlay_panel.add_theme_stylebox_override("panel", st)
 	add_child(_overlay_panel)
 
@@ -357,8 +457,8 @@ func _build_overlay() -> void:
 static func compute_layout(vp: Vector2, grid_size: int) -> Dictionary:
 	var is_portrait := vp.y > vp.x * 1.05
 	var ui_scale := clampf(vp.x / 440.0, 1.0, 2.4) if is_portrait else 1.0
-	var top_h := 268.0 * ui_scale
-	var bottom_h := 112.0 * ui_scale
+	var top_h := 292.0 * ui_scale
+	var bottom_h := 152.0 * ui_scale
 	var cell_size := 66.0
 	var board_origin := Vector2(388.0, 56.0)
 	var panel_w := 332.0
@@ -418,6 +518,7 @@ func apply_layout(
 		_guide_card.visible = false
 		_lbl_subtitle.visible = false
 		_apply_font_scale(s, true)
+		_reparent_row(_booster_row, _bottom_vbox)
 		_reparent_row(_btn_row, _bottom_vbox)
 		_reparent_row(_save_row, _bottom_vbox)
 		_set_action_button_style(38.0 * s, int(14.0 * s))
@@ -435,9 +536,10 @@ func apply_layout(
 		var ls := 1.18 if is_wide_mobile else 1.0
 		var panel_w := clampf(vp.x * 0.37, 332.0, 460.0) if is_wide_mobile else 332.0
 		var panel_h := minf(vp.y - 28.0, 608.0)
-		_guide_card.visible = not is_wide_mobile and panel_h >= 560.0
+		_guide_card.visible = not is_wide_mobile and panel_h >= 600.0
 		_lbl_subtitle.visible = not is_wide_mobile
 		_apply_font_scale(ls, false)
+		_reparent_row(_booster_row, _main_vbox)
 		_reparent_row(_btn_row, _main_vbox)
 		_reparent_row(_save_row, _main_vbox)
 		_set_action_button_style(38.0 if is_wide_mobile else 32.0, int(14.0 * ls))
@@ -461,6 +563,7 @@ func _apply_font_scale(s: float, compact_title: bool) -> void:
 	_lbl_moves.add_theme_font_size_override("font_size", int(26.0 * s))
 	_lbl_paid_hdr.add_theme_font_size_override("font_size", int(12.0 * s))
 	_lbl_paid_total.add_theme_font_size_override("font_size", int(21.0 * s))
+	_lbl_hustle.add_theme_font_size_override("font_size", int(11.0 * s))
 	_lbl_combo.add_theme_font_size_override("font_size", int(14.0 * s))
 	_lbl_stars.add_theme_font_size_override("font_size", int(16.0 * s))
 	_lbl_objective.add_theme_font_size_override("font_size", int(14.0 * s))
@@ -470,9 +573,13 @@ func _apply_font_scale(s: float, compact_title: bool) -> void:
 
 
 func _apply_overlay_layout(board_origin: Vector2, board_px: float, vp: Vector2, s: float) -> void:
+	if _overlay_scrim != null:
+		_overlay_scrim.position = Vector2.ZERO
+		_overlay_scrim.size = vp
 	var overlay_w := minf(board_px * 0.92, vp.x - 32.0)
 	var overlay_h := minf(board_px * 0.72, 260.0 * s)
 	_overlay_panel.size = Vector2(overlay_w, overlay_h)
+	_overlay_panel.pivot_offset = Vector2(overlay_w * 0.5, overlay_h * 0.5)
 	_overlay_panel.position = Vector2(
 		board_origin.x + (board_px - overlay_w) * 0.5,
 		board_origin.y + (board_px - overlay_h) * 0.5,
@@ -493,6 +600,11 @@ func _reparent_row(row: Control, target: VBoxContainer) -> void:
 
 
 func _set_action_button_style(h: float, font_sz: int) -> void:
+	for child in _booster_row.get_children():
+		if child is Button:
+			var bb := child as Button
+			bb.custom_minimum_size.y = h
+			bb.add_theme_font_size_override("font_size", maxi(11, font_sz - 2))
 	for child in _btn_row.get_children():
 		if child is Button:
 			var b := child as Button
@@ -521,6 +633,46 @@ func set_muted_label(is_muted: bool) -> void:
 
 func set_music_label(is_muted: bool) -> void:
 	_btn_music.text = "BGM Off" if is_muted else "Music"
+
+
+func update_boosters(
+	hammer_left: int,
+	moves_left: int,
+	shuffle_left: int,
+	hammer_armed: bool,
+) -> void:
+	_btn_hammer.text = "Tap Tile!" if hammer_armed else "Hammer (%d)" % hammer_left
+	_btn_hammer.disabled = hammer_left <= 0 and not hammer_armed
+	if hammer_armed:
+		_btn_hammer.modulate = Color(1.25, 1.15, 0.72)
+	elif hammer_left <= 0:
+		_btn_hammer.modulate = Color(0.55, 0.55, 0.62)
+	else:
+		_btn_hammer.modulate = Color.WHITE
+
+	_btn_extra_moves.text = "+5 Moves (%d)" % moves_left
+	_btn_extra_moves.disabled = moves_left <= 0
+	_btn_extra_moves.modulate = Color(0.55, 0.55, 0.62) if moves_left <= 0 else Color.WHITE
+
+	_btn_shuffle.text = "Shuffle (%d)" % shuffle_left
+	_btn_shuffle.disabled = shuffle_left <= 0
+	_btn_shuffle.modulate = Color(0.55, 0.55, 0.62) if shuffle_left <= 0 else Color.WHITE
+
+
+func update_hustle(charge: int, max_charge: int, active_moves: int, max_moves: int) -> void:
+	if active_moves > 0:
+		_lbl_hustle.text = "SIDE HUSTLE 2x PAYOFF! (%d moves)" % active_moves
+		_lbl_hustle.add_theme_color_override("font_color", Color(1.0, 0.88, 0.28))
+		_hustle_fill.bg_color = Color(1.0, 0.82, 0.22)
+		_hustle_bar.max_value = float(maxi(1, max_moves))
+		_hustle_bar.value = float(active_moves)
+	else:
+		var pct := int(roundf(100.0 * float(clampi(charge, 0, max_charge)) / float(maxi(1, max_charge))))
+		_lbl_hustle.text = "SIDE HUSTLE: %d%%" % pct
+		_lbl_hustle.add_theme_color_override("font_color", Color(0.68, 0.84, 1.0))
+		_hustle_fill.bg_color = Color(0.36, 0.72, 1.0)
+		_hustle_bar.max_value = float(maxi(1, max_charge))
+		_hustle_bar.value = float(clampi(charge, 0, max_charge))
 
 
 func set_objective_text(text: String, all_cleared: bool) -> void:
@@ -554,11 +706,22 @@ func update_stats(debt_goal: int, debt_paid: int, moves_left: int, stars_text: S
 	else:
 		_lbl_moves.add_theme_color_override("font_color", Color(1.0, 0.90, 0.35))
 	_progress_bar.max_value = float(debt_goal)
-	_progress_bar.value = float(mini(debt_paid, debt_goal))
+	var target_val := float(mini(debt_paid, debt_goal))
+	if _progress_tween != null and _progress_tween.is_valid():
+		_progress_tween.kill()
+	if debt_paid == 0:
+		_progress_bar.value = 0.0
+	else:
+		_progress_tween = create_tween()
+		_progress_tween.tween_property(_progress_bar, "value", target_val, 0.26).set_ease(
+			Tween.EASE_OUT
+		)
 	_lbl_stars.text = stars_text
 
 
 func hide_overlay() -> void:
+	if _overlay_scrim != null:
+		_overlay_scrim.visible = false
 	_overlay_panel.visible = false
 
 
@@ -576,7 +739,21 @@ func show_overlay(
 	for conn in _overlay_primary_btn.pressed.get_connections():
 		_overlay_primary_btn.pressed.disconnect(conn["callable"])
 	_overlay_primary_btn.pressed.connect(cb)
+	if _overlay_scrim != null:
+		_overlay_scrim.visible = true
+		_overlay_scrim.modulate.a = 0.0
 	_overlay_panel.visible = true
+	_overlay_panel.pivot_offset = _overlay_panel.size * 0.5
+	_overlay_panel.scale = Vector2(0.82, 0.82)
+	_overlay_panel.modulate.a = 0.0
+	var tw := create_tween()
+	tw.set_parallel(true)
+	if _overlay_scrim != null:
+		tw.tween_property(_overlay_scrim, "modulate:a", 1.0, 0.22)
+	tw.tween_property(_overlay_panel, "scale", Vector2.ONE, 0.26).set_trans(Tween.TRANS_BACK).set_ease(
+		Tween.EASE_OUT
+	)
+	tw.tween_property(_overlay_panel, "modulate:a", 1.0, 0.20)
 
 
 func _make_card(bg_color: Color) -> PanelContainer:

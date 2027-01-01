@@ -75,6 +75,10 @@ func play_avalanche() -> void:
 	_play_arpeggio([440.0, 554.37, 659.25, 880.0, 1108.73], 0.06, 0.20)
 
 
+func play_super_combo() -> void:
+	_play_arpeggio([392.0, 523.25, 659.25, 783.99, 1046.5, 1318.5], 0.045, 0.24)
+
+
 func play_win() -> void:
 	_play_arpeggio([523.25, 659.25, 783.99, 1046.5, 1318.5], 0.09, 0.20)
 
@@ -93,6 +97,19 @@ func play_unlock() -> void:
 
 func play_crate_hit() -> void:
 	_play_tone(220.0, 95.0, 0.14, 0.22, "noise_mix")
+
+
+func play_hammer() -> void:
+	_play_tone(260.0, 72.0, 0.20, 0.26, "noise_mix")
+	_play_chord([587.33, 880.0], 0.12, 0.16)
+
+
+func play_booster() -> void:
+	_play_arpeggio([523.25, 659.25, 783.99, 1046.5], 0.05, 0.20)
+
+
+func play_hustle_activate() -> void:
+	_play_arpeggio([523.25, 659.25, 783.99, 987.77, 1174.66, 1567.98], 0.045, 0.24)
 
 
 func _play_tone(

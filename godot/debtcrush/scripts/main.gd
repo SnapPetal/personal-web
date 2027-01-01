@@ -2,6 +2,8 @@ extends Node2D
 
 const GRID_SIZE := 8
 const HINT_IDLE_SECONDS := 4.5
+const SIDE_HUSTLE_MAX := 100
+const SIDE_HUSTLE_DURATION := 3
 
 const TILE_PATHS: Array[String] = [
 	"res://assets/tiles/credit_card.png",
@@ -54,6 +56,12 @@ var _star_3: int = 9000
 var _combo_count: int = 0
 var _busy: bool = false
 var _game_over: bool = false
+var _boosters_hammer: int = 1
+var _boosters_moves: int = 1
+var _boosters_shuffle: int = 1
+var _hammer_armed: bool = false
+var _hustle_charge: int = 0
+var _hustle_moves_left: int = 0
 
 var _selected_cell: Vector2i = Vector2i(-1, -1)
 var _drag_start_cell: Vector2i = Vector2i(-1, -1)
@@ -66,7 +74,7 @@ var _shake_amount: float = 0.0
 var _cell_size: float = 66.0
 var _board_origin: Vector2 = Vector2(388.0, 56.0)
 var _drag_threshold: float = 22.0
-var _bg_rect: ColorRect
+var _bg_rect: Node2D
 var _board_backdrop: Node2D
 var _board_layer: Node2D
 var _tiles_layer: Node2D
@@ -109,6 +117,9 @@ func _ready() -> void:
 	_hud.music_toggled.connect(_on_toggle_music)
 	_hud.sign_in_requested.connect(func() -> void: _save.open_sign_in())
 	_hud.sign_out_requested.connect(func() -> void: _save.sign_out())
+	_hud.hammer_requested.connect(_on_booster_hammer)
+	_hud.extra_moves_requested.connect(_on_booster_moves)
+	_hud.shuffle_requested.connect(_on_booster_shuffle)
 
 	_save = DebtCrushSave.new()
 	_save.progress_updated.connect(_on_save_progress_updated)
@@ -133,10 +144,7 @@ func _load_textures() -> void:
 
 
 func _build_background() -> void:
-	_bg_rect = ColorRect.new()
-	_bg_rect.size = Vector2(960.0, 640.0)
-	_bg_rect.color = Color(0.09, 0.11, 0.20)
-	_bg_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bg_rect = DebtCrushFx.create_ambient_bg(Vector2(960.0, 640.0))
 	add_child(_bg_rect)
 	move_child(_bg_rect, 0)
 
@@ -150,7 +158,7 @@ func _apply_layout() -> void:
 	if vp.x <= 0.0 or vp.y <= 0.0:
 		return
 	if _bg_rect != null:
-		_bg_rect.size = vp
+		_bg_rect.setup(vp)
 
 	var layout := DebtCrushHud.compute_layout(vp, GRID_SIZE)
 	_cell_size = float(layout["cell_size"])
@@ -210,6 +218,12 @@ func _start_level(index: int) -> void:
 	_combo_count = 0
 	_busy = false
 	_game_over = false
+	_boosters_hammer = 1
+	_boosters_moves = 1
+	_boosters_shuffle = 1
+	_hammer_armed = false
+	_hustle_charge = 0
+	_hustle_moves_left = 0
 	_selected_cell = Vector2i(-1, -1)
 	_dragging = false
 	_idle_timer = 0.0
@@ -225,6 +239,7 @@ func _start_level(index: int) -> void:
 
 	_rebuild_grid(data)
 	_update_hud()
+	_update_boosters_hud()
 
 
 func _rebuild_grid(level_data: Dictionary) -> void:
@@ -373,25 +388,35 @@ func _unhandled_input(event: InputEvent) -> void:
 				_handle_cell_press(cell, mb.position)
 		else:
 			_dragging = false
-	elif event is InputEventMouseMotion and _dragging:
+	elif event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion
-		var delta := mm.position - _drag_start_pos
-		if delta.length() >= _drag_threshold:
-			_dragging = false
-			var dir := Vector2i.ZERO
-			if absf(delta.x) > absf(delta.y):
-				dir = Vector2i(1 if delta.x > 0.0 else -1, 0)
-			else:
-				dir = Vector2i(0, 1 if delta.y > 0.0 else -1)
-			var target := _drag_start_cell + dir
-			if _in_bounds(target):
-				_clear_selection()
-				_attempt_swap(_drag_start_cell, target)
+		if _board_backdrop != null:
+			_board_backdrop.set_hover(_world_to_cell(mm.position), _hammer_armed)
+		if _dragging:
+			var delta := mm.position - _drag_start_pos
+			if delta.length() >= _drag_threshold:
+				_dragging = false
+				var dir := Vector2i.ZERO
+				if absf(delta.x) > absf(delta.y):
+					dir = Vector2i(1 if delta.x > 0.0 else -1, 0)
+				else:
+					dir = Vector2i(0, 1 if delta.y > 0.0 else -1)
+				var target := _drag_start_cell + dir
+				if _in_bounds(target):
+					_clear_selection()
+					_attempt_swap(_drag_start_cell, target)
 
 
 func _handle_cell_press(cell: Vector2i, world_pos: Vector2) -> void:
 	_idle_timer = 0.0
 	_clear_hints()
+	if _hammer_armed:
+		_hammer_armed = false
+		_dragging = false
+		_clear_selection()
+		_update_boosters_hud()
+		_use_hammer_on(cell)
+		return
 	_drag_start_cell = cell
 	_drag_start_pos = world_pos
 	_dragging = true
@@ -470,6 +495,7 @@ func _attempt_swap(a: Vector2i, b: Vector2i) -> void:
 	_moves_left = maxi(0, _moves_left - 1)
 	_moves_taken += 1
 	_combo_count = 0
+	var hustle_was_active := _hustle_moves_left > 0
 	_update_hud()
 
 	if special_combo:
@@ -477,6 +503,11 @@ func _attempt_swap(a: Vector2i, b: Vector2i) -> void:
 		await _collapse_and_refill()
 
 	await _resolve_cascades(a, b)
+	if hustle_was_active and _hustle_moves_left > 0:
+		_hustle_moves_left -= 1
+		if _hustle_moves_left == 0:
+			_hud.set_combo_text("Side Hustle 2x ended — build it up again!")
+		_update_hud()
 	_apply_interest_tick()
 
 	if not _check_end_state():
@@ -514,54 +545,189 @@ func _execute_special_swap(pos_a: Vector2i, pos_b: Vector2i) -> void:
 	var to_clear: Dictionary = {}
 	var sa := tile_a.special
 	var sb := tile_b.special
+	var combo_bonus := 0
+	var combo_banner := ""
 
 	if sa == DebtTile.Special.AVALANCHE and sb == DebtTile.Special.AVALANCHE:
+		tile_a.special = DebtTile.Special.NONE
+		tile_b.special = DebtTile.Special.NONE
+		_sound.play_super_combo()
 		_sound.play_avalanche()
-		_shake_amount = 10.0
+		_shake_amount = 12.0
+		combo_bonus = 1000
+		combo_banner = "TOTAL WIPEOUT! +$1,000 BONUS!"
+		_fx_layer.spawn_board_flash(_board_origin, _cell_size * float(GRID_SIZE), Color(1.0, 0.90, 0.35))
+		_fx_layer.spawn_shockwave(_cell_to_world(pos_b), _cell_size * 5.2, Color(1.0, 0.88, 0.25))
 		_spawn_popup(_cell_to_world(pos_b), "TOTAL WIPEOUT!", Color(1.0, 0.88, 0.25))
 		for r in range(GRID_SIZE):
 			for c in range(GRID_SIZE):
 				to_clear[Vector2i(c, r)] = true
 	elif sa == DebtTile.Special.AVALANCHE or sb == DebtTile.Special.AVALANCHE:
-		_sound.play_avalanche()
-		_shake_amount = 7.0
 		var ava_pos := pos_a if sa == DebtTile.Special.AVALANCHE else pos_b
+		var ava_tile := tile_a if sa == DebtTile.Special.AVALANCHE else tile_b
 		var other := tile_b if sa == DebtTile.Special.AVALANCHE else tile_a
-		var target_type := other.debt_type
+		var other_special := other.special
+		var target_type := _resolve_avalanche_target_type(other)
+		ava_tile.special = DebtTile.Special.NONE
 		to_clear[ava_pos] = true
 		to_clear[other.grid_pos] = true
-		_spawn_popup(_cell_to_world(ava_pos), "DEBT AVALANCHE!", Color(1.0, 0.86, 0.26))
-		for r in range(GRID_SIZE):
-			for c in range(GRID_SIZE):
-				var t: DebtTile = _grid[r][c]
-				if t != null and t.debt_type == target_type:
-					to_clear[Vector2i(c, r)] = true
+
+		if other_special == DebtTile.Special.BUDGET_BOMB:
+			_sound.play_super_combo()
+			_sound.play_avalanche()
+			_shake_amount = 10.0
+			combo_bonus = 750
+			combo_banner = "BOMB AVALANCHE! +$750 BONUS!"
+			_spawn_popup(_cell_to_world(ava_pos), "BOMB AVALANCHE!", Color(1.0, 0.65, 0.18))
+			await _transform_type_for_combo(
+				ava_pos,
+				target_type,
+				DebtTile.Special.BUDGET_BOMB,
+				Color(1.0, 0.68, 0.22),
+				to_clear,
+			)
+		elif (
+			other_special == DebtTile.Special.SNOWBALL_H
+			or other_special == DebtTile.Special.SNOWBALL_V
+		):
+			_sound.play_super_combo()
+			_sound.play_avalanche()
+			_shake_amount = 9.0
+			combo_bonus = 600
+			combo_banner = "SNOWBALL STORM! +$600 BONUS!"
+			_spawn_popup(_cell_to_world(ava_pos), "SNOWBALL STORM!", Color(0.45, 0.96, 1.0))
+			await _transform_type_for_combo(
+				ava_pos,
+				target_type,
+				DebtTile.Special.SNOWBALL_H,
+				Color(0.50, 0.96, 1.0),
+				to_clear,
+				true,
+			)
+		else:
+			_sound.play_avalanche()
+			_shake_amount = 7.0
+			combo_banner = "DEBT AVALANCHE!"
+			_spawn_popup(_cell_to_world(ava_pos), "DEBT AVALANCHE!", Color(1.0, 0.86, 0.26))
+			var ava_world := _cell_to_world(ava_pos)
+			var bolt_color := TILE_COLORS[clampi(target_type, 0, TILE_COLORS.size() - 1)]
+			for r in range(GRID_SIZE):
+				for c in range(GRID_SIZE):
+					var t: DebtTile = _grid[r][c]
+					if t != null and not t.is_crate and t.debt_type == target_type:
+						var target_cell := Vector2i(c, r)
+						to_clear[target_cell] = true
+						_fx_layer.spawn_lightning(ava_world, _cell_to_world(target_cell), bolt_color)
 	else:
 		var is_bomb_a := sa == DebtTile.Special.BUDGET_BOMB
 		var is_bomb_b := sb == DebtTile.Special.BUDGET_BOMB
+		tile_a.special = DebtTile.Special.NONE
+		tile_b.special = DebtTile.Special.NONE
 		to_clear[pos_a] = true
 		to_clear[pos_b] = true
 		if is_bomb_a and is_bomb_b:
+			_sound.play_super_combo()
 			_sound.play_bomb()
-			_shake_amount = 9.0
+			_shake_amount = 10.0
+			combo_bonus = 500
+			combo_banner = "MEGA BUDGET BOMB! +$500 BONUS!"
+			_fx_layer.spawn_shockwave(_cell_to_world(pos_b), _cell_size * 3.1, Color(1.0, 0.62, 0.16))
 			_spawn_popup(_cell_to_world(pos_b), "MEGA BUDGET BOMB!", Color(1.0, 0.62, 0.16))
 			DebtCrushMatcher.add_square(to_clear, pos_b, 2, GRID_SIZE)
 		elif is_bomb_a or is_bomb_b:
+			_sound.play_super_combo()
 			_sound.play_bomb()
 			_sound.play_snowball()
-			_shake_amount = 8.0
+			_shake_amount = 9.0
+			combo_bonus = 450
+			combo_banner = "SUPER CROSS BLAST! +$450 BONUS!"
+			_fx_layer.spawn_shockwave(_cell_to_world(pos_b), _cell_size * 2.2, Color(0.45, 0.95, 1.0))
 			_spawn_popup(_cell_to_world(pos_b), "SUPER CROSS BLAST!", Color(0.45, 0.95, 1.0))
 			for d in range(-1, 2):
-				DebtCrushMatcher.add_row(to_clear, pos_b.y + d, GRID_SIZE)
-				DebtCrushMatcher.add_col(to_clear, pos_b.x + d, GRID_SIZE)
+				var row_idx := pos_b.y + d
+				var col_idx := pos_b.x + d
+				if row_idx >= 0 and row_idx < GRID_SIZE:
+					DebtCrushMatcher.add_row(to_clear, row_idx, GRID_SIZE)
+					_spawn_beam(Vector2i(pos_b.x, row_idx), true)
+				if col_idx >= 0 and col_idx < GRID_SIZE:
+					DebtCrushMatcher.add_col(to_clear, col_idx, GRID_SIZE)
+					_spawn_beam(Vector2i(col_idx, pos_b.y), false)
 		else:
+			_sound.play_super_combo()
 			_sound.play_snowball()
-			_shake_amount = 6.0
+			_shake_amount = 7.0
+			combo_bonus = 300
+			combo_banner = "SNOWBALL CROSS! +$300 BONUS!"
 			_spawn_popup(_cell_to_world(pos_b), "SNOWBALL CROSS!", Color(0.45, 0.95, 1.0))
+			_spawn_beam(pos_b, true)
+			_spawn_beam(pos_b, false)
 			DebtCrushMatcher.add_row(to_clear, pos_b.y, GRID_SIZE)
 			DebtCrushMatcher.add_col(to_clear, pos_b.x, GRID_SIZE)
 
-	await _detonate_cells(to_clear, {})
+	await _detonate_cells(to_clear, {}, combo_bonus, combo_banner)
+
+
+func _resolve_avalanche_target_type(other: DebtTile) -> int:
+	var candidate := other.debt_type
+	var count := 0
+	for r in range(GRID_SIZE):
+		for c in range(GRID_SIZE):
+			var t: DebtTile = _grid[r][c]
+			if t != null and t != other and not t.is_crate and t.debt_type == candidate:
+				count += 1
+	if count > 0 and candidate >= 0 and candidate < _active_types:
+		return candidate
+	var counts: Array[int] = []
+	counts.resize(_active_types)
+	counts.fill(0)
+	for r in range(GRID_SIZE):
+		for c in range(GRID_SIZE):
+			var t: DebtTile = _grid[r][c]
+			if t != null and not t.is_crate and t.debt_type >= 0 and t.debt_type < _active_types:
+				counts[t.debt_type] += 1
+	var best_type := 0
+	var best_count := -1
+	for i in range(_active_types):
+		if counts[i] > best_count:
+			best_count = counts[i]
+			best_type = i
+	return best_type
+
+
+func _transform_type_for_combo(
+	ava_pos: Vector2i,
+	target_type: int,
+	target_special: int,
+	bolt_color: Color,
+	to_clear: Dictionary,
+	alternate_snowball: bool = false,
+) -> void:
+	var ava_world := _cell_to_world(ava_pos)
+	var flip := false
+	var transformed := 0
+	for r in range(GRID_SIZE):
+		for c in range(GRID_SIZE):
+			var cell := Vector2i(c, r)
+			var t: DebtTile = _grid[r][c]
+			if t == null or t.is_crate or t.debt_type != target_type:
+				continue
+			to_clear[cell] = true
+			if cell == ava_pos or t.special != DebtTile.Special.NONE or t.locked:
+				continue
+			var assigned_special := target_special
+			if alternate_snowball:
+				assigned_special = (
+					DebtTile.Special.SNOWBALL_H if not flip else DebtTile.Special.SNOWBALL_V
+				)
+				flip = not flip
+			var accent := TILE_COLORS[clampi(t.debt_type, 0, TILE_COLORS.size() - 1)]
+			t.update_visual(_texture_for(t.debt_type, assigned_special), assigned_special, accent)
+			_fx_layer.spawn_lightning(ava_world, _cell_to_world(cell), bolt_color)
+			_spawn_burst(_cell_to_world(cell), bolt_color)
+			transformed += 1
+	if transformed > 0:
+		_sound.play_power_created()
+		await get_tree().create_timer(0.28).timeout
 
 
 func _resolve_cascades(swap_a: Vector2i, swap_b: Vector2i) -> void:
@@ -609,7 +775,12 @@ func _resolve_cascades(swap_a: Vector2i, swap_b: Vector2i) -> void:
 		first_pass = false
 
 
-func _detonate_cells(initial_cells: Dictionary, spawns: Dictionary) -> void:
+func _detonate_cells(
+	initial_cells: Dictionary,
+	spawns: Dictionary,
+	combo_bonus: int = 0,
+	combo_banner: String = "",
+) -> void:
 	var expanded: Dictionary = {}
 	var queue: Array[Vector2i] = []
 	for cell in initial_cells.keys():
@@ -753,19 +924,30 @@ func _detonate_cells(initial_cells: Dictionary, spawns: Dictionary) -> void:
 				Color(1.0, 0.72, 0.28),
 			)
 
-	if cleared_count > 0 or bonus_payoff > 0:
+	var total_bonus := bonus_payoff + combo_bonus
+	if cleared_count > 0 or total_bonus > 0:
 		var mult := 1.0 + float(maxi(0, _combo_count - 1)) * 0.5
-		var payoff := int(roundf(float(cleared_count * 100) * mult)) + bonus_payoff
+		var payoff := int(roundf(float(cleared_count * 100) * mult)) + total_bonus
+		var hustle_active := _hustle_moves_left > 0
+		if hustle_active:
+			payoff *= 2
 		_debt_paid += payoff
 		if cleared_count > 0:
 			var center := sum_pos / float(cleared_count)
 			var msg := "-%s!" % DebtCrushLevels.format_dollars(payoff)
-			if _combo_count >= 2:
+			if hustle_active:
+				msg = "2x " + msg
+			if not combo_banner.is_empty():
+				_hud.set_combo_text(combo_banner)
+			elif _combo_count >= 2:
 				msg = "%dx COMBO! %s" % [_combo_count, msg]
 				_hud.set_combo_text("%dx CASCADE COMBO!" % _combo_count)
 			else:
 				_hud.set_combo_text("Crushed %d debt tiles!" % cleared_count)
-			_spawn_popup(center, msg, Color(0.35, 0.98, 0.62))
+			var pop_col := Color(1.0, 0.90, 0.28) if hustle_active else Color(0.35, 0.98, 0.62)
+			_spawn_popup(center, msg, pop_col)
+		if not hustle_active:
+			_add_hustle_charge(cleared_count, combo_bonus)
 		_update_hud()
 
 	await get_tree().create_timer(0.15).timeout
@@ -892,6 +1074,7 @@ func _check_end_state() -> bool:
 		_debt_paid += move_bonus
 		_update_hud()
 		_sound.play_win()
+		_fx_layer.spawn_confetti(_board_origin, _cell_size * float(GRID_SIZE))
 		var stars := _earned_stars()
 		_save.record_level_result(_level_index, _debt_paid, stars, true)
 		var has_next := _level_index + 1 < DebtCrushLevels.count()
@@ -951,6 +1134,28 @@ func _earned_stars() -> int:
 	return 0
 
 
+func _add_hustle_charge(cleared_count: int, combo_bonus: int) -> void:
+	if _hustle_moves_left > 0:
+		return
+	var gain := cleared_count * 4
+	if _combo_count >= 2:
+		gain += (_combo_count - 1) * 14
+	if combo_bonus >= 300:
+		gain += 25
+	if gain <= 0:
+		return
+	_hustle_charge = mini(SIDE_HUSTLE_MAX, _hustle_charge + gain)
+	if _hustle_charge >= SIDE_HUSTLE_MAX:
+		_hustle_charge = 0
+		_hustle_moves_left = SIDE_HUSTLE_DURATION
+		_sound.play_hustle_activate()
+		var center := _board_origin + Vector2(_cell_size * 4.0, _cell_size * 4.0)
+		_fx_layer.spawn_board_flash(_board_origin, _cell_size * float(GRID_SIZE), Color(1.0, 0.88, 0.25))
+		_fx_layer.spawn_shockwave(center, _cell_size * 3.5, Color(1.0, 0.86, 0.24))
+		_spawn_popup(center, "SIDE HUSTLE 2x PAYOFF!", Color(1.0, 0.90, 0.28))
+		_hud.set_combo_text("SIDE HUSTLE ACTIVE! 2x PAYOFF FOR %d MOVES!" % SIDE_HUSTLE_DURATION)
+
+
 func _update_hud() -> void:
 	var counts := DebtCrushMatcher.count_blockers(_grid, _ice_grid, GRID_SIZE)
 	var obj_text := DebtCrushMatcher.format_objective_text(counts, _level_has_blockers)
@@ -958,6 +1163,12 @@ func _update_hud() -> void:
 	_hud.update_stats(
 		_debt_goal, _debt_paid, _moves_left, DebtCrushLevels.star_string(_earned_stars())
 	)
+	_hud.update_hustle(_hustle_charge, SIDE_HUSTLE_MAX, _hustle_moves_left, SIDE_HUSTLE_DURATION)
+	var hustle_on := _hustle_moves_left > 0
+	if _board_backdrop != null:
+		_board_backdrop.set_hustle_active(hustle_on)
+	if _bg_rect != null:
+		_bg_rect.set_hustle_active(hustle_on)
 
 
 func _spawn_popup(world_pos: Vector2, text: String, color: Color) -> void:
@@ -980,6 +1191,102 @@ func _on_toggle_mute() -> void:
 func _on_toggle_music() -> void:
 	_sound.set_music_muted(not _sound.music_muted)
 	_hud.set_music_label(_sound.music_muted)
+
+
+func _update_boosters_hud() -> void:
+	_hud.update_boosters(
+		_boosters_hammer,
+		_boosters_moves,
+		_boosters_shuffle,
+		_hammer_armed,
+	)
+
+
+func _on_booster_hammer() -> void:
+	if _busy or _game_over:
+		return
+	if _hammer_armed:
+		_hammer_armed = false
+		_hud.set_combo_text("Hammer canceled.")
+		_update_boosters_hud()
+		return
+	if _boosters_hammer <= 0:
+		_sound.play_invalid()
+		return
+	_clear_selection()
+	_clear_hints()
+	_hammer_armed = true
+	_sound.play_swap()
+	_hud.set_combo_text("HAMMER ARMED: Tap any tile or blocker!")
+	_update_boosters_hud()
+
+
+func _use_hammer_on(cell: Vector2i) -> void:
+	if _busy or _game_over or _boosters_hammer <= 0 or not _in_bounds(cell):
+		return
+	var tile: DebtTile = _grid[cell.y][cell.x]
+	if tile == null:
+		return
+	_busy = true
+	_boosters_hammer -= 1
+	_update_boosters_hud()
+	_sound.play_hammer()
+	_shake_amount = 7.0
+	var world := _cell_to_world(cell)
+	_fx_layer.spawn_shockwave(world, _cell_size * 1.4, Color(1.0, 0.78, 0.25))
+	_spawn_popup(world, "DEBT HAMMER!", Color(1.0, 0.84, 0.28))
+
+	if tile.is_crate:
+		tile.crate_hp = 1
+
+	_combo_count = 1
+	await _detonate_cells({cell: true}, {}, 100, "DEBT HAMMER SMASH!")
+	await _collapse_and_refill()
+	await _resolve_cascades(cell, cell)
+
+	if not _check_end_state():
+		if _find_valid_move().is_empty():
+			var center := _board_origin + Vector2(_cell_size * 4.0, _cell_size * 4.0)
+			_spawn_popup(center, "SHUFFLING!", Color(0.5, 0.9, 1.0))
+			await get_tree().create_timer(0.35).timeout
+			_shuffle_board()
+	_busy = false
+
+
+func _on_booster_moves() -> void:
+	if _busy or _game_over or _boosters_moves <= 0:
+		_sound.play_invalid()
+		return
+	_hammer_armed = false
+	_boosters_moves -= 1
+	_moves_left += 5
+	_sound.play_booster()
+	var center := _board_origin + Vector2(_cell_size * 4.0, _cell_size * 4.0)
+	_fx_layer.spawn_shockwave(center, _cell_size * 2.4, Color(0.32, 0.95, 0.58))
+	_spawn_popup(center, "+5 MOVES!", Color(0.32, 0.95, 0.58))
+	_hud.set_combo_text("EMERGENCY FUND: +5 MOVES!")
+	_update_hud()
+	_update_boosters_hud()
+
+
+func _on_booster_shuffle() -> void:
+	if _busy or _game_over or _boosters_shuffle <= 0:
+		_sound.play_invalid()
+		return
+	_hammer_armed = false
+	_clear_selection()
+	_clear_hints()
+	_busy = true
+	_boosters_shuffle -= 1
+	_update_boosters_hud()
+	_sound.play_booster()
+	var center := _board_origin + Vector2(_cell_size * 4.0, _cell_size * 4.0)
+	_fx_layer.spawn_board_flash(_board_origin, _cell_size * float(GRID_SIZE), Color(0.45, 0.88, 1.0))
+	_spawn_popup(center, "REFINANCED!", Color(0.48, 0.92, 1.0))
+	_hud.set_combo_text("REFINANCED: BOARD SHUFFLED!")
+	_shuffle_board()
+	await get_tree().create_timer(0.22).timeout
+	_busy = false
 
 
 func _on_save_progress_updated(is_signed_in: bool, status_text: String) -> void:
